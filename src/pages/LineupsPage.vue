@@ -35,6 +35,7 @@ import { battleEventLabel, orderBattleEvents } from '../domain/battle-events.js'
 import LineupBoard from './LineupBoard.vue';
 import DutyList from './DutyList.vue';
 import { createParticipationClient } from '../api/participation.js';
+import { participationTarget } from '../domain/participation-target.js';
 
 const emit = defineEmits(['focus-changed']);
 const focusMode = ref(false);
@@ -129,7 +130,7 @@ const dialog = ref(null),
 const registrationName = ref(''),
   registrationProfessionId = ref(null),
   registrationNote = ref(''),
-  registrationRevision = ref('');
+  registrationSnapshot = ref(null);
 let registrationAttempt = null;
 let seatBaseline = '';
 let operation = 0,
@@ -652,7 +653,7 @@ function openDialog(type) {
     registrationName.value = '';
     registrationProfessionId.value = null;
     registrationNote.value = '';
-    registrationRevision.value = '';
+    registrationSnapshot.value = null;
     registrationAttempt = null;
     reloadRegistration();
   }
@@ -661,15 +662,17 @@ async function reloadRegistration() {
   if (busy.value) return;
   busy.value = true;
   dialogError.value = '';
-  registrationRevision.value = '';
+  registrationSnapshot.value = null;
   try {
-    const responses = await participationClient.getParticipation(eventId.value);
+    const responses = await participationClient.getForm(eventId.value);
     if (disposed) return;
-    if (responses.eventId !== eventId.value || !responses.revision) {
+    if (responses.eventId !== eventId.value ||
+      !Array.isArray(responses.members) || !Array.isArray(responses.responses) ||
+      !Array.isArray(responses.registrations) || !Array.isArray(responses.registrationLeaves)) {
       throw new Error('資料格式不正確, 請重新載入');
     }
     participation.value = responses;
-    registrationRevision.value = responses.revision;
+    registrationSnapshot.value = responses;
   } catch (cause) {
     dialogError.value = cause.message;
   } finally {
@@ -677,7 +680,7 @@ async function reloadRegistration() {
   }
 }
 async function submitRegistration() {
-  if (readOnly.value || !registrationRevision.value) return;
+  if (readOnly.value || !registrationSnapshot.value) return;
   dialogError.value = '';
   if (!registrationName.value.trim()) {
     dialogError.value = '請填寫名稱';
@@ -692,8 +695,8 @@ async function submitRegistration() {
     professionId: registrationProfessionId.value,
     status: 'registered',
     note: registrationNote.value.trim(),
-    revision: registrationRevision.value,
   };
+  input.expectedParticipant = { person: participationTarget(input, registrationSnapshot.value) };
   registrationAttempt = attempt(registrationAttempt, input);
   busy.value = true;
   error.value = '';
@@ -1638,7 +1641,7 @@ onUnmounted(() => {
           ><v-btn
             color="primary"
             :loading="busy"
-            :disabled="busy || (dialog === 'registration' && !registrationRevision)"
+            :disabled="busy || (dialog === 'registration' && !registrationSnapshot)"
             :type="dialog === 'registration' ? 'submit' : 'button'"
             :form="dialog === 'registration' ? 'lineup-registration-form' : undefined"
             @click="
