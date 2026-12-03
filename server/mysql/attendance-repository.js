@@ -74,6 +74,15 @@ export function createAttendanceRepository(db) {
       if (!member) fail('找不到這位成員',404,'MEMBER_NOT_FOUND');
       const from = `FROM event_member_responses r JOIN scheduled_events e ON e.id=r.event_id JOIN event_dates d ON d.event_id=e.id WHERE r.member_uid=? AND r.status='leave' AND e.deleted_at IS NULL`;
       const total = (await db.prepare('SELECT COUNT(*) AS total '+from).get(uid)).total;
+      if (input.groupBy !== undefined && input.groupBy !== 'date') fail('分組方式不正確');
+      if (input.groupBy === 'date') {
+        const groupTotal = (await db.prepare('SELECT COUNT(DISTINCT d.date) AS total ' + from).get(uid)).total;
+        const rows = await db.prepare(`WITH selected_dates AS (
+          SELECT DISTINCT d.date ${from} ORDER BY d.date DESC LIMIT 25 OFFSET ${(page-1)*25}
+        ) SELECT e.id AS eventId,e.title,e.type,d.date,r.note,r.revision ${from}
+          AND d.date IN (SELECT date FROM selected_dates) ORDER BY d.date DESC,e.id`).all(uid, uid);
+        return { member, rows, total, groupTotal, page, pageSize: 25 };
+      }
       const rows = await db.prepare(`SELECT e.id AS eventId,e.title,e.type,d.date,r.note,r.revision ${from} ORDER BY d.date DESC,e.id LIMIT 25 OFFSET ${(page-1)*25}`).all(uid);
       return {member,rows,total,page,pageSize:25};
     },
@@ -86,7 +95,22 @@ export function createAttendanceRepository(db) {
       if (input.response !== undefined && input.response !== 'leave') fail('請假篩選不正確');
       const where = ' WHERE e.deleted_at IS NULL AND x.date>=? AND x.date<?' + (eventId ? ' AND x.event_id=?' : '') + (uid ? ' AND x.member_uid=?' : '') + (date ? ' AND x.date=?' : '') + (input.response === 'leave' ? " AND r.status='leave'" : '');
       const args = [range.start, range.end, ...(eventId ? [eventId] : []), ...(uid ? [uid] : []), ...(date ? [date] : [])];
-      if (input.groupBy !== undefined && input.groupBy !== 'member') fail('分組方式不正確');
+      if (input.groupBy !== undefined && !['member', 'person'].includes(input.groupBy)) fail('分組方式不正確');
+      if (input.groupBy === 'person') {
+        if (!date || input.response !== 'leave') fail('按人分組須指定請假日期');
+        const from = `FROM event_member_responses r JOIN scheduled_events e ON e.id=r.event_id
+          JOIN event_dates d ON d.event_id=e.id JOIN members m ON m.uid=r.member_uid
+          WHERE r.status='leave' AND e.deleted_at IS NULL AND d.date=?`
+          + (eventId ? ' AND e.id=?' : '') + (uid ? ' AND r.member_uid=?' : '');
+        const values = [date, ...(eventId ? [eventId] : []), ...(uid ? [uid] : [])];
+        const counts = await db.prepare('SELECT COUNT(DISTINCT r.member_uid) AS total,COUNT(*) AS leaveCount ' + from).get(...values);
+        const rows = await db.prepare(`WITH selected_people AS (
+          SELECT m.uid,m.name ${from} GROUP BY m.uid,m.name
+          ORDER BY m.name,m.uid LIMIT 25 OFFSET ${(page-1)*25}
+        ) SELECT m.uid,m.name,e.id AS eventId,e.title,e.type,d.date,r.note AS leaveNote ${from}
+          AND m.uid IN (SELECT uid FROM selected_people) ORDER BY m.name,m.uid,e.id`).all(...values, ...values);
+        return { month: input.month, rows, total: counts.total, leaveCount: Number(counts.leaveCount), page, pageSize: 25 };
+      }
       if (input.groupBy === 'member') {
         const from = `FROM event_member_responses r JOIN scheduled_events e ON e.id=r.event_id
           JOIN event_dates d ON d.event_id=e.id JOIN members m ON m.uid=r.member_uid

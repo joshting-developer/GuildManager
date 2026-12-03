@@ -14,7 +14,7 @@ export function createAttendanceClient({ fetchImpl = sessionFetch } = {}) {
     getSettings: () => call('admin/leave-settings'),
     saveSettings: input => call('admin/leave-settings', 'PATCH', input),
     getCalendar: month => call('attendance/calendar?' + query({month})),
-    getMemberHistory: (uid,page=1) => call('attendance/members/' + encodeURIComponent(uid) + '/leaves?' + query({page})),
+    getMemberHistory: (uid,page=1) => call('attendance/members/' + encodeURIComponent(uid) + '/leaves?' + query({page,groupBy:'date'})),
     getOptions: month => call('attendance/options?' + query({month})),
     getHistory: input => call('attendance?' + query(input)),
     saveAttendance: input => call('attendance', 'PATCH', input),

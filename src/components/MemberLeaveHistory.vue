@@ -17,7 +17,11 @@ defineExpose({busy:saving});
 function close(open=false) { if (!saving.value) emit('update:modelValue',open); }
 const panel=ref(null),closeButton=ref(null);
 const data = ref(null), loading = ref(false), error = ref(''), page = ref(1);
-const pages = computed(() => Math.min(400,Math.max(1,Math.ceil((data.value?.total || 0)/25))));
+const pages = computed(() => Math.min(400,Math.max(1,Math.ceil((data.value?.groupTotal || 0)/25))));
+const days = computed(() => Array.from(
+  Map.groupBy(data.value?.rows || [], row => row.date),
+  ([date, rows]) => ({ date, rows }),
+));
 let token=0;
 async function load(){
   actionError.value='';
@@ -64,7 +68,15 @@ onUnmounted(()=>token++);
         <p class="my-4">有效請假共 {{ data.total }} 次</p>
         <p v-if="!data.rows.length" role="status">這位成員目前沒有有效請假紀錄</p>
         <ol v-else class="member-leave-timeline">
-          <li v-for="row in data.rows" :key="row.eventId+row.date"><strong>{{ row.date }}</strong><span>{{ eventDisplayTitle(row) }}</span><p>{{ row.note || '未填寫請假原因' }}</p><v-btn class="leave-cancel" variant="outlined" :loading="saving===row.eventId+':'+uid+':'+row.revision" :disabled="!!saving || loading" :aria-label="'銷假：'+row.date+' '+eventDisplayTitle(row)" @click="cancelLeave(row)">銷假</v-btn></li>
+          <li v-for="day in days" :key="day.date" class="member-leave-day">
+            <div class="leave-day-heading"><strong>{{ day.date }}</strong><span>請假 {{ day.rows.length }} 場</span></div>
+            <ul class="member-leave-events">
+              <li v-for="row in day.rows" :key="row.eventId" class="member-leave-event">
+                <div class="leave-event-content"><span class="leave-event-title">{{ eventDisplayTitle(row) }}</span><p class="leave-event-note">{{ row.note || '未填寫請假原因' }}</p></div>
+                <v-btn class="leave-cancel" variant="outlined" :loading="saving===row.eventId+':'+uid+':'+row.revision" :disabled="!!saving || loading" :aria-label="'銷假：'+row.date+' '+eventDisplayTitle(row)" @click="cancelLeave(row)">銷假</v-btn>
+              </li>
+            </ul>
+          </li>
         </ol>
         <v-pagination v-if="pages>1" v-model="page" :disabled="!!saving || loading" :length="pages" :total-visible="4" aria-label="個人請假歷史頁碼" @update:model-value="load" />
       </template>
@@ -77,6 +89,13 @@ onUnmounted(()=>token++);
 .member-leave-history h2 { font-size: 1.25rem; }
 .leave-cancel { justify-self:end; min-height:44px; }
 .member-leave-timeline { list-style: none; padding: 0; }
-.member-leave-timeline li { display: grid; gap: 6px; padding: 18px 0; border-bottom: 1px solid rgba(var(--v-theme-on-surface),.12); overflow-wrap: anywhere; }
+.member-leave-day { padding:20px 0; border-bottom:1px solid rgba(var(--v-theme-on-surface),.12); overflow-wrap:anywhere; }
+.leave-day-heading { display:flex; flex-wrap:wrap; align-items:baseline; gap:8px 16px; margin-bottom:12px; }
+.leave-day-heading span { font-size:.875rem; }
+.member-leave-events { list-style:none; padding:0 0 0 16px; display:grid; gap:20px; }
+.member-leave-event { display:grid; grid-template-columns:minmax(0,1fr) auto; align-items:start; gap:12px; }
+.leave-event-content { display:grid; gap:4px; }
+.leave-event-title { font-weight:500; }
+.leave-event-note { margin:0; white-space:pre-wrap; }
 @media(max-width:600px) { .member-leave-history { padding: 20px 16px; } }
 </style>
