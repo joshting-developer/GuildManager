@@ -128,7 +128,8 @@ onMounted(() => search());
           <p class="mt-2">3.1.1 台服防守固定評分, 差值為 B − A, 不代表對特定目標的傷害</p>
           <v-alert v-if="!comparison" type="warning">配置類型或公式版本不同, 無法比較</v-alert>
           <template v-else>
-            <div class="comparison-table mt-3">
+            <p class="mt-3">總分 A：{{ format(comparison.left.total) }}　B：{{ format(comparison.right.total) }}　差值：{{ signed(comparison.total) }}</p>
+            <div class="comparison-table mt-3" role="region" aria-label="配置比較表格, 可左右捲動" tabindex="0">
               <table>
                 <caption class="sr-only">兩套配置的屬性、評分與差值</caption>
                 <thead><tr><th scope="col">項目</th><th scope="col">A 數值</th><th scope="col">B 數值</th><th scope="col">A 評分</th><th scope="col">B 評分</th><th scope="col">評分差</th></tr></thead>
