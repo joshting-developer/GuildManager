@@ -606,7 +606,7 @@ function skipToMain() {
         :member-uid="detailId"
       />
       <MembersPage v-else-if="canReadBattles && view === 'members'" />
-      <InnerPowerPage v-else-if="view === 'inner-power'" />
+      <InnerPowerPage v-else-if="view === 'inner-power'" :logged-in="!!user" @login="openLogin('inner-power')" />
       <VideosPage v-else-if="view === 'videos'" :key="`${user?.id || 'anonymous'}:${user?.role || 'anonymous'}`" :can-manage="canManage" />
       <template v-else-if="canManage">
         <HomePage v-if="view === 'magament'" @open-page="navigate" />

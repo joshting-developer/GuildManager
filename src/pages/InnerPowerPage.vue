@@ -1,13 +1,21 @@
 <script setup>
 import { computed, reactive, ref } from 'vue';
+import MemberConfigs from '../components/inner-power/MemberConfigs.vue';
 import { VExpansionPanels, VExpansionPanel, VExpansionPanelText } from 'vuetify/components';
 import { calculateDefense, defenseFields, defenseTraits, defaultDefenseTraits } from '../domain/inner-power.js';
 
+const props = defineProps({ loggedIn: Boolean });
+const emit = defineEmits(['login']);
 const tab = ref('defense');
+const configBusy = ref(false);
 const values = reactive(defenseFields.map(() => ''));
 const selected = ref([...defaultDefenseTraits]);
 const result = computed(() => calculateDefense(values, selected.value));
 const format = (value) => value == null ? '—' : value.toLocaleString('zh-TW', { maximumFractionDigits: 2 });
+function loadConfig(config) {
+  values.splice(0, values.length, ...config.values);
+  selected.value = [...config.traits];
+}
 function reset() {
   values.fill('');
   selected.value = [...defaultDefenseTraits];
@@ -25,14 +33,16 @@ function reset() {
         <v-alert class="mt-6" type="info" variant="tonal">進攻計算尚未提供資料, 待補上計算表後開放</v-alert>
       </div>
       <div v-show="tab === 'defense'" id="inner-defense-panel" role="tabpanel" aria-labelledby="inner-defense-tab">
+        <MemberConfigs v-if="props.loggedIn" :values="values" :traits="selected" :valid="!!result" @load="loadConfig" @busy="configBusy = $event" />
+        <p v-else class="mt-4"><v-btn variant="text" color="primary" @click="emit('login')">登入後可儲存成員配置</v-btn></p>
         <div class="defense-summary mt-4" aria-live="polite" aria-atomic="true">
           <div><span>防守總分</span><strong>{{ format(result?.total) }}</strong><span v-if="result">{{ result.rank }}</span><span v-else role="alert">請修正輸入數值</span></div>
-          <v-btn variant="text" @click="reset">重設</v-btn>
+          <v-btn variant="text" :disabled="configBusy" @click="reset">重設</v-btn>
         </div>
         <h2 class="text-h6 mt-5 mb-3">屬性</h2>
         <div class="defense-inputs">
           <div v-for="(label, index) in defenseFields.slice(0, 13)" :key="label" class="defense-input">
-            <v-text-field v-model="values[index]" :label="label" type="number" min="0" step="any" inputmode="decimal" variant="outlined" density="compact" hide-details="auto"
+            <v-text-field :disabled="configBusy" v-model="values[index]" :label="label" type="number" min="0" step="any" inputmode="decimal" variant="outlined" density="compact" hide-details="auto"
               :error-messages="values[index] !== '' && (!Number.isFinite(Number(values[index])) || Number(values[index]) < 0) ? '請輸入大於或等於 0 的數字' : []" />
             <span class="defense-score">評分 {{ format(result?.scores[index]) }}</span>
           </div>
@@ -42,9 +52,9 @@ function reset() {
             <v-expansion-panel-text>
               <div class="defense-choices">
                 <div v-for="(label, offset) in defenseFields.slice(13)" :key="label" class="defense-choice">
-                  <v-text-field v-if="label === '其他靈韻'" v-model="values[offset + 13]" :label="label" type="number" min="0" step="any" inputmode="decimal" variant="outlined" density="compact" hide-details="auto"
+                  <v-text-field :disabled="configBusy" v-if="label === '其他靈韻'" v-model="values[offset + 13]" :label="label" type="number" min="0" step="any" inputmode="decimal" variant="outlined" density="compact" hide-details="auto"
                     :error-messages="values[offset + 13] !== '' && (!Number.isFinite(Number(values[offset + 13])) || Number(values[offset + 13]) < 0) ? '請輸入大於或等於 0 的數字' : []" />
-                  <v-checkbox v-else v-model="values[offset + 13]" :label="label" :true-value="1" :false-value="0" density="compact" hide-details />
+                  <v-checkbox :disabled="configBusy" v-else v-model="values[offset + 13]" :label="label" :true-value="1" :false-value="0" density="compact" hide-details />
                   <span>{{ format(result?.scores[offset + 13]) }}</span>
                 </div>
               </div>
@@ -53,7 +63,7 @@ function reset() {
           <v-expansion-panel title="攜帶特質與內功">
             <v-expansion-panel-text>
               <div class="defense-choices">
-                <v-checkbox v-for="trait in defenseTraits" :key="trait" v-model="selected" :value="trait" :label="trait" density="compact" hide-details />
+                <v-checkbox :disabled="configBusy" v-for="trait in defenseTraits" :key="trait" v-model="selected" :value="trait" :label="trait" density="compact" hide-details />
               </div>
               <p v-if="result" class="mt-2">攻擊係數 {{ format(result.attack) }} · 元素係數 {{ format(result.element) }} · 會心係數 {{ result.critical.toFixed(3) }}</p>
             </v-expansion-panel-text>
