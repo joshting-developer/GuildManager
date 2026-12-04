@@ -29,6 +29,8 @@
     "file_metadata",
     "file_staging",
     "home_settings",
+    "inner_power_configs",
+    "inner_power_requests",
     "leave_settings",
     "lineup_templates",
     "lineup_versions",
@@ -370,6 +372,20 @@
       "source",
       "changes_json",
       "created_at"
+    ],
+    "inner_power_configs": [
+      "id",
+      "member_uid",
+      "slot",
+      "name",
+      "config_json",
+      "revision",
+      "updated_at"
+    ],
+    "inner_power_requests": [
+      "request_id",
+      "input_hash",
+      "result_json"
     ]
   },
   "foreignKeys": [
@@ -399,6 +415,7 @@
     "event_video_submissions.event_id.scheduled_events.id",
     "event_video_submissions.profession_id.professions.job_id",
     "event_videos.event_id.scheduled_events.id",
+    "inner_power_configs.member_uid.members.uid",
     "lineup_versions.event_id.scheduled_events.id",
     "member_name_history.member_uid.members.uid",
     "members.primary_profession_id.professions.job_id",
