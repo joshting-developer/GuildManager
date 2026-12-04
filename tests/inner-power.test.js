@@ -1,8 +1,28 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { calculateDefense, defenseFields, defenseTraits } from '../src/domain/inner-power.js';
+import { validateInnerPowerConfig, compareInnerPowerConfigs, defenseFormulaVersion } from '../src/domain/inner-power-config.js';
 
 const close = (actual, expected) => assert.ok(Math.abs(actual - expected) < 1e-8, `${actual} != ${expected}`);
+const config = () => ({ name: '配置一', type: 'defense', formulaVersion: defenseFormulaVersion, values: Array(20).fill(0), traits: [] });
+test('配置驗證限制靈韻有無、特質及公式版本', () => {
+  assert.equal(validateInnerPowerConfig(config()).name, '配置一');
+  for (const value of [2, -1, true, '1']) {
+    const input = config(); input.values[14] = value;
+    assert.throws(() => validateInnerPowerConfig(input));
+  }
+  assert.throws(() => validateInnerPowerConfig({ ...config(), traits: ['unknown'] }));
+  assert.throws(() => validateInnerPowerConfig({ ...config(), formulaVersion: 'unknown' }));
+});
+test('兩套比較顯示右減左, 不接受不同公式或改寫原始配置', () => {
+  const left = config(), right = config(); right.values[0] = 100;
+  const before = JSON.stringify([left, right]);
+  const result = compareInnerPowerConfigs(left, right);
+  assert.equal(result.total, 200);
+  assert.equal(result.scores[0], 200);
+  assert.equal(JSON.stringify([left, right]), before);
+  assert.equal(compareInnerPowerConfigs(left, { ...right, formulaVersion: 'future' }), null);
+});
 test('防守原表預設係數與零值', () => {
   const result = calculateDefense([]);
   close(result.attack, 1.15);
