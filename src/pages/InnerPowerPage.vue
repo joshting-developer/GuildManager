@@ -30,12 +30,13 @@ function reset() {
               <h2 class="text-h6">屬性與靈韻</h2>
               <v-btn variant="text" @click="reset">重設</v-btn>
             </div>
-            <p class="mb-4">輸入內功提供的數值, 空白以 0 計算</p>
+            <p class="mb-4">屬性填入數值, 空白以 0 計算；一木周天與靈韻勾選表示有攜帶</p>
             <div class="defense-inputs">
               <div v-for="(label, index) in defenseFields" :key="label" class="defense-input">
-                <v-text-field v-model="values[index]" :label="label" type="number" min="0" step="any" inputmode="decimal" variant="outlined" density="compact"
+                <v-checkbox v-if="label === '一木周天' || label.includes('靈韻')" v-model="values[index]" :label="label" :true-value="1" :false-value="0" density="compact" hide-details />
+                <v-text-field v-else v-model="values[index]" :label="label" type="number" min="0" step="any" inputmode="decimal" variant="outlined" density="compact"
                   :error-messages="values[index] !== '' && (!Number.isFinite(Number(values[index])) || Number(values[index]) < 0) ? '請輸入大於或等於 0 的數字' : []" />
-                <span class="defense-score">評分 {{ format(result?.scores[index]) }}</span>
+                <span class="defense-score" :class="{ 'defense-score--choice': label === '一木周天' || label.includes('靈韻') }">評分 {{ format(result?.scores[index]) }}</span>
               </div>
             </div>
           </div>
@@ -68,6 +69,7 @@ function reset() {
 .defense-inputs { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px 20px; }
 .defense-input { min-width: 0; }
 .defense-score { display: block; text-align: right; margin: -12px 0 16px; font-variant-numeric: tabular-nums; }
+.defense-score--choice { margin-top: 0; }
 .defense-result { padding: 20px; background: var(--color-muted-surface); color: var(--color-text); }
 .defense-coefficients > div { display: flex; justify-content: space-between; }
 .defense-coefficients dd { font-variant-numeric: tabular-nums; }
