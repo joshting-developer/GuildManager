@@ -18,8 +18,8 @@ export function validateInnerPowerConfig(input) {
   if (input.type !== 'defense' || input.formulaVersion !== defenseFormulaVersion)
     throw new InnerPowerError('目前僅支援 3.1.1 台服防守公式, 請重新載入');
   if (!Array.isArray(input.values) || input.values.length !== defenseFields.length ||
-    input.values.some((value, index) => typeof value !== 'number' || !Number.isFinite(value) || value < 0 || (index >= 13 && value !== 0 && value !== 1)))
-    throw new InnerPowerError('屬性須為非負數字, 一木周天與靈韻只能選擇有或沒有');
+    input.values.some((value, index) => typeof value !== 'number' || !Number.isFinite(value) || value < 0 || (index >= 13 && index <= 18 && value !== 0 && value !== 1)))
+    throw new InnerPowerError('屬性與其他靈韻須為非負數字, 一木周天與具名靈韻只能選擇有或沒有');
   if (!Array.isArray(input.traits) || input.traits.length > defenseTraits.length || new Set(input.traits).size !== input.traits.length || input.traits.some(value => !defenseTraits.includes(value)))
     throw new InnerPowerError('攜帶特質不正確, 請重新選擇');
   if (!calculateDefense(input.values, input.traits)) throw new InnerPowerError('配置數值超出可計算範圍');

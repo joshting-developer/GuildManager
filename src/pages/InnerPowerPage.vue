@@ -42,7 +42,9 @@ function reset() {
             <v-expansion-panel-text>
               <div class="defense-choices">
                 <div v-for="(label, offset) in defenseFields.slice(13)" :key="label" class="defense-choice">
-                  <v-checkbox v-model="values[offset + 13]" :label="label" :true-value="1" :false-value="0" density="compact" hide-details />
+                  <v-text-field v-if="label === '其他靈韻'" v-model="values[offset + 13]" :label="label" type="number" min="0" step="any" inputmode="decimal" variant="outlined" density="compact" hide-details="auto"
+                    :error-messages="values[offset + 13] !== '' && (!Number.isFinite(Number(values[offset + 13])) || Number(values[offset + 13]) < 0) ? '請輸入大於或等於 0 的數字' : []" />
+                  <v-checkbox v-else v-model="values[offset + 13]" :label="label" :true-value="1" :false-value="0" density="compact" hide-details />
                   <span>{{ format(result?.scores[offset + 13]) }}</span>
                 </div>
               </div>
@@ -58,7 +60,7 @@ function reset() {
           </v-expansion-panel>
           <v-expansion-panel title="計分說明">
             <v-expansion-panel-text>
-              <p>屬性空白以 0 計算；一木周天與靈韻勾選表示有攜帶</p>
+              <p>屬性與其他靈韻填入數值, 空白以 0 計算；一木周天與具名靈韻勾選表示有攜帶</p>
               <p class="mt-2">命中封頂 1000；原表仍依輸入值計分。預設攜帶劍心、不攜帶破戟, 一木周天未計入循環優化收益</p>
               <p class="mt-2">每多帶 1 個 T1 或 T2 內功, 原表建議酌減 400–800 分, 此處不自動扣分</p>
             </v-expansion-panel-text>

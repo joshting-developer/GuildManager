@@ -23,6 +23,15 @@ test('兩套比較顯示右減左, 不接受不同公式或改寫原始配置', 
   assert.equal(JSON.stringify([left, right]), before);
   assert.equal(compareInnerPowerConfigs(left, { ...right, formulaVersion: 'future' }), null);
 });
+test('其他靈韻可輸入數量並按原式每份 730 計分', () => {
+  const input = config(); input.values[19] = 3;
+  assert.equal(validateInnerPowerConfig(input).values[19], 3);
+  assert.equal(calculateDefense(input.values, input.traits).scores[19], 2190);
+  for (const value of [-1, Infinity, '3', true]) {
+    input.values[19] = value;
+    assert.throws(() => validateInnerPowerConfig(input));
+  }
+});
 test('防守原表預設係數與零值', () => {
   const result = calculateDefense([]);
   close(result.attack, 1.15);
