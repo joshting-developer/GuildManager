@@ -1,5 +1,5 @@
 <script setup>
-import { computed, reactive, ref } from 'vue';
+import { computed, reactive, ref, watch } from 'vue';
 import MemberConfigs from '../components/inner-power/MemberConfigs.vue';
 import { VExpansionPanels, VExpansionPanel, VExpansionPanelText } from 'vuetify/components';
 import { calculateDefense, defenseFields, defenseTraits, defaultDefenseTraits } from '../domain/inner-power.js';
@@ -8,6 +8,7 @@ const props = defineProps({ loggedIn: Boolean });
 const emit = defineEmits(['login']);
 const tab = ref('defense');
 const configBusy = ref(false);
+watch(() => props.loggedIn, () => { configBusy.value = false; });
 const values = reactive(defenseFields.map(() => ''));
 const selected = ref([...defaultDefenseTraits]);
 const result = computed(() => calculateDefense(values, selected.value));
@@ -34,7 +35,7 @@ function reset() {
       </div>
       <div v-show="tab === 'defense'" id="inner-defense-panel" role="tabpanel" aria-labelledby="inner-defense-tab">
         <MemberConfigs v-if="props.loggedIn" :values="values" :traits="selected" :valid="!!result" @load="loadConfig" @busy="configBusy = $event" />
-        <p v-else class="mt-4"><v-btn variant="text" color="primary" @click="emit('login')">登入後可儲存成員配置</v-btn></p>
+        <p v-else class="mt-4"><v-btn class="login-features" variant="text" color="primary" @click="emit('login')">登入後可儲存成員配置、比較兩套內功</v-btn></p>
         <div class="defense-summary mt-4" aria-live="polite" aria-atomic="true">
           <div><span>防守總分</span><strong>{{ format(result?.total) }}</strong><span v-if="result">{{ result.rank }}</span><span v-else role="alert">請修正輸入數值</span></div>
           <v-btn variant="text" :disabled="configBusy" @click="reset">重設</v-btn>
@@ -83,6 +84,8 @@ function reset() {
 
 <style scoped>
 .inner-power { max-width: 1200px; margin-inline: auto; }
+.login-features { max-width: 100%; height: auto; min-height: 36px; padding-block: 8px; }
+.login-features :deep(.v-btn__content) { white-space: normal; }
 .defense-summary { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 12px 16px; background: var(--color-muted-surface); color: var(--color-text); }
 .defense-summary > div { display: flex; align-items: baseline; flex-wrap: wrap; gap: 12px; }
 .defense-summary strong { font-size: 28px; font-variant-numeric: tabular-nums; }
