@@ -1,0 +1,66 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { withApp } from '../helpers/mysql-app.js';
+import { defenseFormulaVersion } from '../../src/domain/inner-power-config.js';
+import { reopenTestRepository, repositoryDatabase } from '../helpers/mysql-repository.js';
+
+const config = requestId => ({ name: '防守配置', type: 'defense', formulaVersion: defenseFormulaVersion, values: Array(20).fill(0), traits: [], requestId });
+const person = (uid, name = '測試成員') => ({ uid, name, primaryProfessionId: 3, secondaryProfessionId: null });
+const access = { assertAccess: async () => {} };
+
+test('inner power shares authenticated CRUD, denies visitors and CSRF, limits concurrent saves and preserves replays', async () => withApp(async app => {
+  const admin = await app.admin();
+  await app.repository.setMemberToken(admin.session.user.id, { password: '001234', revision: 0 });
+  const member = await app.login({ password: '001234' }, { path: '/auth/member-login' });
+  await app.repository.addMember(person('001'));
+  await app.repository.addMember(person('002', '其他成員'));
+  const path = '/inner-power/members/001/configs';
+  assert.equal((await app.request(path)).status, 401);
+  assert.equal((await app.request(path, 'POST', config('anonymous'))).status, 401);
+  assert.equal((await app.request(path, 'POST', config('csrf'), { Cookie: member.headers.Cookie })).status, 403);
+  const response = await member.request(path, 'POST', config('first'));
+  assert.equal(response.status, 200);
+  const saved = await response.json();
+  assert.equal((await admin.request(path)).status, 200);
+  const update = { ...config('update'), name: '更新', revision: saved.config.revision };
+  assert.equal((await admin.request(`${path}/${saved.config.id}`, 'PATCH', update)).status, 200);
+  assert.equal((await member.request(`${path}/${saved.config.id}`, 'PATCH', { ...update, requestId: 'stale' })).status, 409);
+  assert.deepEqual(await (await member.request(path, 'POST', config('first'))).json(), saved);
+  const results = await Promise.all([0, 1, 2, 3, 4].map(i => member.request(path, 'POST', config(`parallel-${i}`))));
+  assert.equal(results.filter(r => r.status === 200).length, 3);
+  assert.equal(results.filter(r => r.status === 409).length, 2);
+  const list = await (await member.request(path)).json();
+  assert.equal(list.configs.length, 4);
+  assert.equal(new Set(list.configs.map(c => c.slot)).size, 4);
+  assert.equal((await member.request('/inner-power/members/002/configs')).status, 200);
+  assert.equal((await app.repository.listInnerPowerConfigs('002')).configs.length, 0);
+  const deletion = { requestId: 'delete', revision: 2 };
+  assert.equal((await member.request(`${path}/${saved.config.id}`, 'DELETE', deletion)).status, 200);
+  assert.equal((await member.request(`${path}/${saved.config.id}`, 'DELETE', deletion)).status, 200);
+  assert.equal((await member.request(path, 'POST', config('replacement'))).status, 200);
+  const invalid = config('invalid'); invalid.values[14] = 2;
+  assert.equal((await member.request(path, 'POST', invalid)).status, 422);
+  const restored = reopenTestRepository(app.repository);
+  assert.equal((await restored.listInnerPowerConfigs('001')).configs.length, 4);
+  await assert.rejects(() => app.repository.saveInnerPowerConfig('002', null, config('revoked'), { assertAccess: async () => { throw new Error('revoked'); } }), /revoked/);
+  assert.equal((await app.repository.listInnerPowerConfigs('002')).configs.length, 0);
+}));
+
+test('inner power follows member rename and UID correction, with bounded search and isolated member reads', async () => withApp(async app => {
+  const repo = app.repository;
+  await repo.addMember(person('0001', '原名'));
+  const first = await repo.saveInnerPowerConfig('0001', null, config('saved'), access);
+  const profile = person('0001', '新名'); delete profile.uid;
+  await repo.updateMember('0001', { ...profile, revision: 1 });
+  assert.equal((await repo.listInnerPowerConfigs('0001')).member.name, '新名');
+  await repo.maintainMember('0001', { ...profile, newUid: '0002', revision: 2, requestId: 'rename-uid' });
+  assert.equal((await repo.listInnerPowerConfigs('0002')).configs[0].id, first.config.id);
+  const db = repositoryDatabase(repo);
+  for (let i = 0; i < 55; i++) await repo.addMember(person(`extra${i}`, `搜尋${String(i).padStart(2, '0')}`));
+  const page = await repo.searchInnerPowerMembers({ q: '搜尋' });
+  assert.equal(page.members.length, 50); assert.equal(page.hasMore, true);
+  assert.equal((await repo.searchInnerPowerMembers({ q: '搜尋', page: 2 })).members.length, 5);
+  assert.equal((await repo.searchInnerPowerMembers({ q: '新名' })).members.length, 1);
+  assert.equal((await repo.searchInnerPowerMembers({ q: '%' })).members.length, 0);
+  assert.equal(Number((await db.query('SELECT COUNT(*) AS count FROM inner_power_configs'))[0].count), 1);
+}));

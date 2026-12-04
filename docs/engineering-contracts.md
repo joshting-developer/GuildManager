@@ -85,3 +85,7 @@
 - 表格與篩選參考：NSHM_history 的 Games.vue（原本機參考）
 
 相鄰專案僅供原本機參考, 必要規則以本專案 [Style](../Style.md) 為準, 一般 clone 與部署不依賴相鄰專案
+
+### 內功配置存取
+
+內功計算器匿名可用；`/api/inner-power/*` 須登入, member／manager／admin 均可讀寫全幫會成員的配置, 不檢查本人或配置擁有者。寫入仍檢查 Origin、CSRF、requestId 與 revision。每位成員合計最多 4 套, 在成員列鎖內配置空槽並以唯一鍵保障並行上限。

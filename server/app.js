@@ -1,3 +1,4 @@
+import { InnerPowerError } from '../src/domain/inner-power-config.js';
 import { ProfessionError } from '../src/domain/professions.js';
 import { packPersonalBattles } from '../src/domain/personal-battle-transport.js';
 import { FileStorageError } from './storage/r2.js';
@@ -99,6 +100,11 @@ export function createApp(repository, { authNow, notifier = null, log = console,
     if (!session || !roles.includes(session.user.role)) throw new AuthError(403, 'MANAGEMENT_REQUIRED', '請重新登入有權限的管理帳號');
     return session.user;
   } });
+  app.get('/api/inner-power/members', async (request, response) => response.json(await repository.searchInnerPowerMembers(request.query)));
+  app.get('/api/inner-power/members/:uid/configs', async (request, response) => response.json(await repository.listInnerPowerConfigs(request.params.uid)));
+  app.post('/api/inner-power/members/:uid/configs', async (request, response) => response.json(await repository.saveInnerPowerConfig(request.params.uid, null, request.body, attendanceAccess(request, ['admin', 'manager', 'member']))));
+  app.patch('/api/inner-power/members/:uid/configs/:id', async (request, response) => response.json(await repository.saveInnerPowerConfig(request.params.uid, request.params.id, request.body, attendanceAccess(request, ['admin', 'manager', 'member']))));
+  app.delete('/api/inner-power/members/:uid/configs/:id', async (request, response) => response.json(await repository.deleteInnerPowerConfig(request.params.uid, request.params.id, request.body, attendanceAccess(request, ['admin', 'manager', 'member']))));
   app.get('/api/admin/discord-settings', async (_request, response) => response.json(await repository.getDiscordSettings()));
   app.patch('/api/admin/discord-settings', async (request, response) => {
     response.json(await repository.saveDiscordSettings(request.body, attendanceAccess(request, ['admin'])));
@@ -453,6 +459,7 @@ export function createApp(repository, { authNow, notifier = null, log = console,
       error instanceof EventError ||
       error instanceof LineupError ||
       error instanceof DutyError ||
+      error instanceof InnerPowerError ||
       error instanceof ProfessionError ||
       error instanceof ParticipationError ||
       error instanceof EventVideoError ||

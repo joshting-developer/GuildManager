@@ -124,3 +124,55 @@ test('management can cancel past leaves using drawer revision, retry safely and 
   assert.equal((await repo.getAttendanceHistory({month:'2025-11',groupBy:'member'})).total,0);
  }finally{await repo.close();}
 });
+
+test('day leave groups paginate people before events and keep same-name UIDs separate', async () => {
+ const {repo,events}=await setup();
+ try {
+  const db=repositoryDatabase(repo);
+  await db.query('UPDATE event_dates SET date=? WHERE event_id=?',['2026-11-01',events[1].id]);
+  for(let i=0;i<27;i++) {
+   const uid='day-'+String(i).padStart(2,'0');
+   await repo.addMember({uid,name:'同名成員',primaryProfessionId:1,isInGuild:true,isInClub:true});
+   for(const index of [0,1,3]) await repo.saveMemberResponse(events[index].id,{uid,status:'leave',note:'原因'+index,revision:0});
+  }
+  const query={month:'2026-11',date:'2026-11-01',response:'leave',groupBy:'person'};
+  const first=await repo.getAttendanceHistory(query),second=await repo.getAttendanceHistory({...query,page:2});
+  assert.equal(first.total,27);assert.equal(first.leaveCount,54);
+  assert.equal(first.rows.length,50);assert.equal(second.rows.length,4);
+  const firstUids=new Set(first.rows.map(row=>row.uid));
+  assert.equal(firstUids.size,25);assert.equal(new Set(second.rows.map(row=>row.uid)).size,2);
+  for(const row of second.rows) assert.ok(!firstUids.has(row.uid));
+  for(const uid of firstUids) assert.deepEqual(new Set(first.rows.filter(row=>row.uid===uid).map(row=>row.leaveNote)),new Set(['原因0','原因1']));
+  assert.ok(first.rows.every(row=>row.date==='2026-11-01' && row.eventId!==events[3].id));
+  const filtered=await repo.getAttendanceHistory({...query,uid:'day-00',eventId:events[0].id});
+  assert.equal(filtered.total,1);assert.equal(filtered.rows.length,1);
+  await repo.cancelEventLeave(events[0].id,{source:'member',id:'day-00',revision:1,requestId:'group-cancel-one'});
+  const remaining=await repo.getAttendanceHistory({...query,uid:'day-00'});
+  assert.equal(remaining.total,1);assert.equal(remaining.rows.length,1);assert.equal(remaining.rows[0].eventId,events[1].id);
+  assert.equal((await repo.getAttendanceHistory({...query,page:3})).rows.length,0);
+  await assert.rejects(()=>repo.getAttendanceHistory({...query,date:undefined}));
+  await assert.rejects(()=>repo.getAttendanceHistory({...query,response:undefined}));
+ } finally {await repo.close();}
+});
+
+test('personal leave history paginates whole dates while retaining per-event totals and cancellation revisions', async () => {
+ const {repo,events}=await setup();
+ try {
+  for(let i=1;i<=26;i++) for(const type of ['guild_war','dragon_tiger']) {
+   const event=await repo.createEvent({title:'',type,dates:['2026-10-'+String(i).padStart(2,'0')],requestId:'history-group-'+i+type});
+   await repo.saveMemberResponse(event.id,{uid:'001',status:'leave',note:type,revision:0});
+  }
+  await repo.addMember({uid:'other',name:'其他成員',primaryProfessionId:1,isInGuild:true,isInClub:true});
+  await repo.saveMemberResponse(events[0].id,{uid:'other',status:'leave',note:'不應讀取',revision:0});
+  const first=await repo.getMemberLeaveHistory('001',{groupBy:'date'}),second=await repo.getMemberLeaveHistory('001',{groupBy:'date',page:2});
+  assert.equal(first.total,52);assert.equal(first.groupTotal,26);assert.equal(first.rows.length,50);assert.equal(second.rows.length,2);
+  assert.equal(new Set(first.rows.map(row=>row.date)).size,25);assert.deepEqual(second.rows.map(row=>row.date),['2026-10-01','2026-10-01']);
+  assert.equal(first.rows[0].date,'2026-10-26');assert.ok(first.rows.every(row=>row.revision===1));
+  assert.ok(first.rows.every(row=>row.note!=='不應讀取'));
+  const row=first.rows[0];await repo.cancelEventLeave(row.eventId,{source:'member',id:'001',revision:row.revision,requestId:'group-date-cancel'});
+  const remaining=await repo.getMemberLeaveHistory('001',{groupBy:'date'});
+  assert.equal(remaining.total,51);assert.equal(remaining.groupTotal,26);assert.equal(remaining.rows.filter(r=>r.date===row.date).length,1);
+  assert.equal((await repo.getMemberLeaveHistory('001',{groupBy:'date',page:3})).rows.length,0);
+  await assert.rejects(()=>repo.getMemberLeaveHistory('001',{groupBy:'other'}));
+ } finally {await repo.close();}
+});

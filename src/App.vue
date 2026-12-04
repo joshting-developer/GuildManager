@@ -63,6 +63,7 @@ const MemberBattleRecordsPage = lazyPage(() => import('./pages/MemberBattleRecor
 const VideosPage = lazyPage(() => import('./pages/VideosPage.vue'));
 const AttendancePage = lazyPage(() => import('./pages/AttendancePage.vue'));
 const LotteryPage = lazyPage(() => import('./pages/lottery/LotteryPage.vue'));
+const InnerPowerPage = lazyPage(() => import('./pages/InnerPowerPage.vue'));
 const ReleaseNotesPage = lazyPage(() => import('./pages/ReleaseNotesPage.vue'));
 import releaseNotes from './content/release-notes.json';
 
@@ -117,6 +118,7 @@ const navigation = [
   { page: 'members', signedIn: true, label: '成員清單', icon: mdiAccountGroupOutline },
   { page: 'events', label: '活動安排', icon: mdiCalendarMonthOutline },
   { page: 'magament', label: '管理總覽', icon: mdiViewDashboardOutline },
+  { page: 'inner-power', public: true, label: '內功計算', icon: mdiSwordCross, group: 'battle' },
   { page: 'videos', public: true, label: '影片閱覽', icon: mdiVideoOutline },
   { page: 'lineups', label: '戰場排表', icon: mdiTableLarge, group: 'battle' },
   { page: 'battle-upload', label: '上傳數據', icon: mdiFileUploadOutline, group: 'battle' },
@@ -168,7 +170,7 @@ watch(user, (value) => {
 });
 const canManage = computed(() => ['admin', 'manager'].includes(user.value?.role));
 const canReadBattles = computed(() => ['admin', 'manager', 'member'].includes(user.value?.role));
-const memberCanVisit = (page) => ['home', 'members', 'battle-records', 'member-records', 'videos'].includes(page);
+const memberCanVisit = (page) => ['home', 'members', 'battle-records', 'member-records', 'videos', 'inner-power'].includes(page);
 const visibleNavigation = computed(() =>
   navigation.filter(
     (item) =>
@@ -243,7 +245,7 @@ function openLogin(page = 'home', recordId = null) {
 }
 function syncView() {
   const next = currentView();
-  if (!['home', 'videos'].includes(next) && !user.value && !authLoading.value) {
+  if (!['home', 'videos', 'inner-power'].includes(next) && !user.value && !authLoading.value) {
     const recordId = currentDetailId();
     returnHome();
     openLogin(next, recordId);
@@ -271,7 +273,7 @@ function syncView() {
 }
 function navigate(page) {
   const target = navigation.some((item) => item.page === page) ? page : 'home';
-  if (!['home', 'videos'].includes(target) && !user.value) return openLogin(target);
+  if (!['home', 'videos', 'inner-power'].includes(target) && !user.value) return openLogin(target);
   if (!memberCanVisit(target) && user.value?.role === 'member') {
     authNotice.value = 'member 登入可使用行事曆、成員清單與數據分析，其他管理操作需要管理者帳號';
     returnHome();
@@ -329,7 +331,7 @@ async function restoreSession() {
   } finally {
     if (!disposed && version === sessionVersion) {
       authLoading.value = false;
-      if (!['home', 'videos'].includes(view.value) && !user.value) {
+      if (!['home', 'videos', 'inner-power'].includes(view.value) && !user.value) {
         const target = view.value;
         returnHome();
         openLogin(target, detailId.value);
@@ -604,6 +606,7 @@ function skipToMain() {
         :member-uid="detailId"
       />
       <MembersPage v-else-if="canReadBattles && view === 'members'" />
+      <InnerPowerPage v-else-if="view === 'inner-power'" :logged-in="!!user" @login="openLogin('inner-power')" />
       <VideosPage v-else-if="view === 'videos'" :key="`${user?.id || 'anonymous'}:${user?.role || 'anonymous'}`" :can-manage="canManage" />
       <template v-else-if="canManage">
         <HomePage v-if="view === 'magament'" @open-page="navigate" />
