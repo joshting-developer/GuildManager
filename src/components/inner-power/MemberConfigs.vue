@@ -62,8 +62,10 @@ async function save() {
     input.requestId = requestId(['save', uid.value, selectedId.value, input]);
     const data = await client.save(uid.value, selectedId.value, input);
     pending = null;
-    await refresh(); load(data.config.id);
+    configs.value = [...configs.value.filter(config => config.id !== data.config.id), data.config];
+    load(data.config.id);
     notice.value = '配置已儲存';
+    await refresh(); load(data.config.id);
   });
 }
 async function remove() {
