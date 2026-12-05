@@ -19,6 +19,7 @@ const emptySlots = computed(() => drafts.value.flatMap((draft, index) => {
   return index + 1 !== tab.value && !hasContent ? [{ title: `套路 ${index + 1}`, value: index + 1 }] : [];
 }));
 let pending = null;
+let hasLoadedMember = false;
 function empty() { return { name: '', values: defenseFields.map(() => ''), traits: [...defaultDefenseTraits] }; }
 function snapshot() {
   if (!active.value || tab.value === 'compare') return;
@@ -37,10 +38,10 @@ async function run(work) {
 }
 async function changeMember(value) {
   snapshot(); if (member.value && ready.value) cache.set(member.value.uid, { drafts: drafts.value, configs: savedConfigs.value });
-  const first = !member.value;
+  const first = !hasLoadedMember;
   member.value = value; drafts.value = []; savedConfigs.value = []; ready.value = false; pending = null;
   if (!value) return;
-  if (cache.has(value.uid)) { const cached = cache.get(value.uid); drafts.value = cached.drafts; savedConfigs.value = cached.configs; ready.value = true; show(); return; }
+  if (cache.has(value.uid)) { const cached = cache.get(value.uid); drafts.value = cached.drafts; savedConfigs.value = cached.configs; ready.value = true; hasLoadedMember = true; show(); return; }
   await run(async () => {
     const data = await client.list(value.uid);
     savedConfigs.value = data.configs;
@@ -49,7 +50,7 @@ async function changeMember(value) {
       return config ? { ...config, values: [...config.values], traits: [...config.traits] } : empty();
     });
     if (first && !drafts.value[0].id) drafts.value[0] = { ...empty(), values: [...props.values], traits: [...props.traits] };
-    ready.value = true; show();
+    ready.value = true; hasLoadedMember = true; show();
   });
 }
 function requestId(payload) {

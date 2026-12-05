@@ -17,7 +17,7 @@ export function createInnerPowerClient({ fetchImpl = sessionFetch } = {}) {
   }
   const path = uid => `/members/${encodeURIComponent(uid)}/configs`;
   return {
-    members: (q = '', page = 1) => call(`/members?${new URLSearchParams({ q, page })}`),
+    members: (q = '', page = 1, professionId) => call(`/members?${new URLSearchParams({ q, page, ...(professionId != null ? { professionId } : {}) })}`),
     list: uid => call(path(uid)),
     save: (uid, id, input) => call(`${path(uid)}${id ? `/${encodeURIComponent(id)}` : ''}`, id ? 'PATCH' : 'POST', input),
     remove: (uid, id, input) => call(`${path(uid)}/${encodeURIComponent(id)}`, 'DELETE', input),
