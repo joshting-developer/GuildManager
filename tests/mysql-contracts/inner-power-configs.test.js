@@ -82,3 +82,28 @@ test('explicit routine slots preserve position, replay and concurrent conflict p
   const list = await (await admin.request(path)).json();
   assert.deepEqual(list.configs.map(c => c.slot), [2, 4]);
 }));
+
+
+test('profession filtering happens before bounded member paging and includes secondary professions', async () => withApp(async app => {
+  const admin = await app.admin();
+  await app.repository.setMemberToken(admin.session.user.id, { password: '001234', revision: 0 });
+  const member = await app.login({ password: '001234' }, { path: '/auth/member-login' });
+  const other = (await app.repository.listProfessions()).professions.find(p => p.job_id !== 3).job_id;
+  for (let i = 0; i < 60; i++) await app.repository.addMember({ ...person(`unrelated-${i}`, `000無關${i}`), primaryProfessionId: other });
+  for (let i = 0; i < 55; i++) await app.repository.addMember(person(`matched-${i}`, `職業${String(i).padStart(2, '0')}`));
+  await app.repository.addMember({ ...person('secondary', '副職業符合'), primaryProfessionId: other, secondaryProfessionId: 3 });
+  const base = '/inner-power/members?professionId=3';
+  const first = await (await member.request(base)).json();
+  const second = await (await member.request(base + '&page=2')).json();
+  assert.equal(first.members.length, 50); assert.equal(first.hasMore, true);
+  assert.equal(second.members.length, 6); assert.equal(second.hasMore, false);
+  const combined = [...first.members, ...second.members];
+  assert.equal(new Set(combined.map(m => m.uid)).size, 56);
+  assert.ok(combined.every(m => m.primaryProfessionId === 3 || m.secondaryProfessionId === 3));
+  assert.equal(combined.find(m => m.uid === 'secondary').primaryProfessionId, other);
+  const search = await (await member.request(base + '&q=matched-54')).json();
+  assert.equal(search.members[0].uid, 'matched-54'); assert.equal(search.members.length, 1);
+  for (const value of ['', '0', '-1', '3.5', 'NaN', 'true', '3 OR 1=1']) {
+    assert.equal((await member.request('/inner-power/members?professionId=' + encodeURIComponent(value))).status, 422);
+  }
+}));
