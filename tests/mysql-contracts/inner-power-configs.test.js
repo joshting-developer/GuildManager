@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { withApp } from '../helpers/mysql-app.js';
 import { defenseFormulaVersion } from '../../src/domain/inner-power-config.js';
+import { attackFormulaVersion } from '../../src/domain/attack-inner-power-config.js';
 import { reopenTestRepository, repositoryDatabase } from '../helpers/mysql-repository.js';
 
 const config = requestId => ({ name: '防守配置', type: 'defense', formulaVersion: defenseFormulaVersion, values: Array(20).fill(0), traits: [], requestId });
@@ -106,4 +107,47 @@ test('profession filtering happens before bounded member paging and includes sec
   for (const value of ['', '0', '-1', '3.5', 'NaN', 'true', '3 OR 1=1']) {
     assert.equal((await member.request('/inner-power/members?professionId=' + encodeURIComponent(value))).status, 422);
   }
+}));
+
+const attackConfig = requestId => ({ name: '進攻配置', type: 'attack', formulaVersion: attackFormulaVersion, output: Array(14).fill(0), tank: Array(12).fill(0), options: { className: '神像', classTrait: '劍骨凌', percentTrait: '一線牽' }, requestId });
+
+test('attack routines use separate tables and routes, keep four slots apart from defense and follow UID correction', async () => withApp(async app => {
+  const admin = await app.admin();
+  await app.repository.setMemberToken(admin.session.user.id, { password: '001234', revision: 0 });
+  const member = await app.login({ password: '001234' }, { path: '/auth/member-login' });
+  await app.repository.addMember(person('split'));
+  const defensePath = '/inner-power/members/split/configs';
+  const attackPath = '/inner-power/attack/members/split/configs';
+  assert.equal((await app.request(attackPath)).status, 401);
+  assert.equal((await app.request(attackPath, 'POST', attackConfig('csrf'), { Cookie: member.headers.Cookie })).status, 403);
+  for (let slot = 1; slot <= 4; slot++) {
+    assert.equal((await member.request(defensePath, 'POST', { ...config(`defense-${slot}`), slot })).status, 200);
+    assert.equal((await member.request(attackPath, 'POST', { ...attackConfig(`attack-${slot}`), slot })).status, 200);
+  }
+  assert.equal((await member.request(attackPath, 'POST', attackConfig('attack-5'))).status, 409);
+  // 兩邊各自的請求紀錄, 相同 requestId 不會互相重播
+  assert.equal((await member.request(attackPath, 'POST', { ...attackConfig('defense-1'), slot: 1 })).status, 409);
+  assert.equal((await member.request(attackPath, 'POST', { ...config('wrong-type'), slot: 1 })).status, 422);
+  assert.equal((await member.request(defensePath, 'POST', { ...attackConfig('wrong-route'), slot: 1 })).status, 422);
+  for (const patch of [{ output: Array(13).fill(0) }, { tank: [...Array(11).fill(0), -1] }, { options: { className: '浮誇/主播', classTrait: '劍骨凌', percentTrait: '一線牽' } }, { options: { className: '神像', classTrait: '劍骨凌', percentTrait: '一線牽', extra: 1 } }])
+    assert.equal((await admin.request('/inner-power/attack/members/split/configs', 'POST', { ...attackConfig(`invalid-${Object.keys(patch)[0]}-${JSON.stringify(patch).length}`), ...patch })).status, 422);
+  const attack = await (await member.request(attackPath)).json();
+  const defense = await (await member.request(defensePath)).json();
+  assert.equal(attack.configs.length, 4); assert.equal(defense.configs.length, 4);
+  assert.ok(attack.configs.every(c => c.type === 'attack' && c.output.length === 14));
+  assert.ok(defense.configs.every(c => c.type === 'defense'));
+  const first = attack.configs[0];
+  const updated = await (await member.request(`${attackPath}/${first.id}`, 'PATCH', { ...attackConfig('attack-update'), name: '更新進攻', output: [826, ...Array(13).fill(0)], slot: 1, revision: first.revision })).json();
+  assert.equal(updated.config.name, '更新進攻'); assert.equal(updated.config.output[0], 826);
+  assert.equal((await member.request(`${defensePath}/${first.id}`, 'DELETE', { requestId: 'cross-delete', revision: updated.config.revision })).status, 404);
+  assert.equal((await member.request(`${attackPath}/${first.id}`, 'DELETE', { requestId: 'attack-delete', revision: updated.config.revision })).status, 200);
+  assert.equal((await member.request(defensePath)).status, 200);
+  assert.equal((await app.repository.listInnerPowerConfigs('split')).configs.length, 4);
+  assert.equal((await app.repository.listAttackInnerPowerConfigs('split')).configs.length, 3);
+  const profile = person('split'); delete profile.uid;
+  await app.repository.maintainMember('split', { ...profile, newUid: 'split2', revision: 1, requestId: 'split-uid' });
+  assert.equal((await app.repository.listAttackInnerPowerConfigs('split2')).configs.length, 3);
+  const db = repositoryDatabase(app.repository);
+  assert.equal(Number((await db.query('SELECT COUNT(*) AS count FROM attack_inner_power_configs'))[0].count), 3);
+  assert.equal(Number((await db.query('SELECT COUNT(*) AS count FROM inner_power_configs'))[0].count), 4);
 }));

@@ -1,6 +1,7 @@
 import { sessionFetch } from './session.js';
 
-export function createInnerPowerClient({ fetchImpl = sessionFetch } = {}) {
+// scope 為 'attack' 時改用進攻套路的獨立路由, 成員搜尋兩邊共用。
+export function createInnerPowerClient({ fetchImpl = sessionFetch, scope = 'defense' } = {}) {
   async function call(path, method = 'GET', input) {
     let response;
     try {
@@ -15,7 +16,7 @@ export function createInnerPowerClient({ fetchImpl = sessionFetch } = {}) {
     }
     return data;
   }
-  const path = uid => `/members/${encodeURIComponent(uid)}/configs`;
+  const path = uid => `${scope === 'attack' ? '/attack' : ''}/members/${encodeURIComponent(uid)}/configs`;
   return {
     members: (q = '', page = 1, professionId) => call(`/members?${new URLSearchParams({ q, page, ...(professionId != null ? { professionId } : {}) })}`),
     list: uid => call(path(uid)),

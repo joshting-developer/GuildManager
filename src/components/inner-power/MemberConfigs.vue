@@ -4,26 +4,25 @@ import { VCardText, VCardActions } from 'vuetify/components';
 import MemberPicker from './MemberPicker.vue';
 import ComparisonPanel from './ComparisonPanel.vue';
 import { createInnerPowerClient } from '../../api/inner-power.js';
-import { defenseFormulaVersion } from '../../domain/inner-power-config.js';
-import { defenseFields, defaultDefenseTraits } from '../../domain/inner-power.js';
-const props = defineProps({ values: { type: Array, required: true }, traits: { type: Array, required: true }, valid: Boolean });
+const props = defineProps({ kind: { type: Object, required: true }, current: { type: Object, required: true }, valid: Boolean });
 const emit = defineEmits(['load', 'busy', 'compare']);
-const client = createInnerPowerClient();
+const client = createInnerPowerClient({ scope: props.kind.scope });
 const member = ref(null), tab = ref(1), drafts = ref([]), ready = ref(false);
 const busy = ref(false), error = ref(''), notice = ref(''), confirmingDelete = ref(false), copying = ref(false), copyTarget = ref(null);
 const cache = new Map();
 const savedConfigs = ref([]);
 const active = computed(() => drafts.value[tab.value - 1]);
 const emptySlots = computed(() => drafts.value.flatMap((draft, index) => {
-  const hasContent = draft.id || draft.name.trim() || draft.values.some(v => v !== '' && Number(v) !== 0) || JSON.stringify(draft.traits) !== JSON.stringify(defaultDefenseTraits);
+  const hasContent = draft.id || draft.name.trim() || props.kind.hasContent(draft);
   return index + 1 !== tab.value && !hasContent ? [{ title: `套路 ${index + 1}`, value: index + 1 }] : [];
 }));
 let pending = null;
 let hasLoadedMember = false;
-function empty() { return { name: '', values: defenseFields.map(() => ''), traits: [...defaultDefenseTraits] }; }
+function empty() { return { name: '', ...props.kind.empty() }; }
+const draftOf = config => ({ ...config, ...props.kind.clone(config) });
 function snapshot() {
   if (!active.value || tab.value === 'compare') return;
-  active.value.values = [...props.values]; active.value.traits = [...props.traits];
+  Object.assign(active.value, props.kind.clone(props.current));
 }
 function show() { if (active.value) emit('load', active.value); }
 function changeTab(value) {
@@ -47,9 +46,9 @@ async function changeMember(value) {
     savedConfigs.value = data.configs;
     drafts.value = [1, 2, 3, 4].map(slot => {
       const config = data.configs.find(c => c.slot === slot);
-      return config ? { ...config, values: [...config.values], traits: [...config.traits] } : empty();
+      return config ? draftOf(config) : empty();
     });
-    if (first && !drafts.value[0].id) drafts.value[0] = { ...empty(), values: [...props.values], traits: [...props.traits] };
+    if (first && !drafts.value[0].id) drafts.value[0] = { ...empty(), ...props.kind.clone(props.current) };
     ready.value = true; hasLoadedMember = true; show();
   });
 }
@@ -62,10 +61,10 @@ async function save() {
   snapshot();
   await run(async () => {
     const draft = active.value;
-    const input = { name: draft.name, slot: tab.value, type: 'defense', formulaVersion: defenseFormulaVersion, values: draft.values.map(v => Number(v || 0)), traits: [...draft.traits], ...(draft.id ? { revision: draft.revision } : {}) };
+    const input = { name: draft.name, slot: tab.value, ...props.kind.toInput(draft), ...(draft.id ? { revision: draft.revision } : {}) };
     input.requestId = requestId(['save', member.value.uid, draft.id, input]);
     const data = await client.save(member.value.uid, draft.id, input);
-    pending = null; savedConfigs.value = [...savedConfigs.value.filter(c => c.id !== data.config.id), data.config]; drafts.value[tab.value - 1] = { ...data.config, values: [...data.config.values], traits: [...data.config.traits] }; show(); notice.value = '套路已儲存';
+    pending = null; savedConfigs.value = [...savedConfigs.value.filter(c => c.id !== data.config.id), data.config]; drafts.value[tab.value - 1] = draftOf(data.config); show(); notice.value = '套路已儲存';
   });
 }
 async function reload() {
@@ -73,7 +72,7 @@ async function reload() {
     const data = await client.list(member.value.uid);
     savedConfigs.value = data.configs;
     const config = data.configs.find(c => c.slot === tab.value);
-    drafts.value[tab.value - 1] = config ? { ...config, values: [...config.values], traits: [...config.traits] } : empty(); show(); notice.value = '已重新載入此套路';
+    drafts.value[tab.value - 1] = config ? draftOf(config) : empty(); show(); notice.value = '已重新載入此套路';
   });
 }
 async function remove() {
@@ -87,7 +86,7 @@ async function remove() {
 }
 function copy() {
   snapshot(); const source = active.value;
-  drafts.value[copyTarget.value - 1] = { name: [...`${source.name || `套路 ${tab.value}`} 副本`].slice(0, 64).join(''), values: [...source.values], traits: [...source.traits] };
+  drafts.value[copyTarget.value - 1] = { name: [...`${source.name || `套路 ${tab.value}`} 副本`].slice(0, 64).join(''), ...props.kind.clone(source) };
   copying.value = false; changeTab(copyTarget.value); notice.value = '已複製為草稿, 儲存後才會保留'; copyTarget.value = null;
 }
 </script>
@@ -114,7 +113,7 @@ function copy() {
       </template>
       <p v-else-if="!member">選擇成員後可儲存套路</p>
     </div>
-    <div v-show="tab === 'compare'" id="config-panel-compare" role="tabpanel" aria-labelledby="config-tab-compare" class="mt-4"><ComparisonPanel v-if="tab === 'compare'" :member="member" :configs="savedConfigs" /></div>
+    <div v-show="tab === 'compare'" id="config-panel-compare" role="tabpanel" aria-labelledby="config-tab-compare" class="mt-4"><ComparisonPanel v-if="tab === 'compare'" :kind="kind" :member="member" :configs="savedConfigs" /></div>
     <v-dialog v-model="copying" max-width="440">
       <v-card title="複製套路">
         <v-card-text><v-select v-model="copyTarget" :items="emptySlots" label="複製到空套路" variant="outlined" hide-details /></v-card-text>

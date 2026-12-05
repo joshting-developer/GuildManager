@@ -2,14 +2,12 @@
 import { computed, ref, watch } from 'vue';
 import MemberPicker from './MemberPicker.vue';
 import { createInnerPowerClient } from '../../api/inner-power.js';
-import { compareInnerPowerConfigs } from '../../domain/inner-power-config.js';
-import { defenseFields } from '../../domain/inner-power.js';
-const props = defineProps({ member: Object, configs: { type: Array, default: () => [] } });
-const client = createInnerPowerClient();
+const props = defineProps({ kind: { type: Object, required: true }, member: Object, configs: { type: Array, default: () => [] } });
+const client = createInnerPowerClient({ scope: props.kind.scope });
 const sides = ref([{ member: null, configs: [], id: null, loading: false, error: '', version: 0 }, { member: null, configs: [], id: null, loading: false, error: '', version: 0 }]);
 const left = computed(() => sides.value[0].configs.find(c => c.id === sides.value[0].id));
 const right = computed(() => sides.value[1].configs.find(c => c.id === sides.value[1].id));
-const comparison = computed(() => compareInnerPowerConfigs(left.value, right.value));
+const comparison = computed(() => left.value && right.value ? props.kind.compare(left.value, right.value) : null);
 const format = value => value == null ? '—' : value.toLocaleString('zh-TW', { maximumFractionDigits: 2 });
 const signed = value => `${value > 0 ? '+' : ''}${format(value)}`;
 async function selectMember(side, member) {
@@ -41,22 +39,21 @@ watch([() => props.member?.uid, () => props.configs], () => {
     </div>
     <p v-if="!left || !right" class="mt-4">選擇兩套已儲存套路, 可比較同成員或不同成員</p>
     <template v-else>
-          <p class="mt-2">3.1.1 台服防守固定評分, 差值為 B − A, 不代表對特定目標的傷害</p>
+          <p class="mt-2">{{ kind.formulaNote }}</p>
           <v-alert v-if="!comparison" type="warning">配置類型或公式版本不同, 無法比較</v-alert>
           <template v-else>
-            <p class="mt-3">總分 A：{{ format(comparison.left.total) }}　B：{{ format(comparison.right.total) }}　差值：{{ signed(comparison.total) }}</p>
+            <p class="mt-3">總分 A：{{ format(comparison.left) }}　B：{{ format(comparison.right) }}　差值：{{ signed(comparison.total) }}</p>
             <div class="comparison-table mt-3" role="region" aria-label="配置比較表格, 可左右捲動" tabindex="0">
               <table>
                 <caption class="sr-only">兩套配置的屬性、評分與差值</caption>
                 <thead><tr><th scope="col">項目</th><th scope="col">A 數值</th><th scope="col">B 數值</th><th scope="col">A 評分</th><th scope="col">B 評分</th><th scope="col">評分差</th></tr></thead>
                 <tbody>
-                  <tr v-for="(field, index) in defenseFields" :key="field"><th scope="row">{{ field }}</th><td>{{ index >= 13 && index <= 18 ? (left.values[index] ? '有' : '無') : format(left.values[index]) }}</td><td>{{ index >= 13 && index <= 18 ? (right.values[index] ? '有' : '無') : format(right.values[index]) }}</td><td>{{ format(comparison.left.scores[index]) }}</td><td>{{ format(comparison.right.scores[index]) }}</td><td>{{ signed(comparison.scores[index]) }}</td></tr>
-                  <tr><th scope="row">總分</th><td colspan="2"></td><td>{{ format(comparison.left.total) }}</td><td>{{ format(comparison.right.total) }}</td><td>{{ signed(comparison.total) }}</td></tr>
+                  <tr v-for="item in comparison.rows" :key="item.label"><th scope="row">{{ item.label }}</th><td>{{ typeof item.a === 'string' ? item.a : format(item.a) }}</td><td>{{ typeof item.b === 'string' ? item.b : format(item.b) }}</td><td>{{ format(item.scoreA) }}</td><td>{{ format(item.scoreB) }}</td><td>{{ signed(item.diff) }}</td></tr>
+                  <tr><th scope="row">總分</th><td colspan="2"></td><td>{{ format(comparison.left) }}</td><td>{{ format(comparison.right) }}</td><td>{{ signed(comparison.total) }}</td></tr>
                 </tbody>
               </table>
             </div>
-            <p class="mt-3">A 特質：{{ left.traits.join('、') || '無' }}</p>
-            <p>B 特質：{{ right.traits.join('、') || '無' }}</p>
+            <p v-for="(note, index) in comparison.notes" :key="note" :class="{ 'mt-3': index === 0 }">{{ note }}</p>
           </template>
     </template>
   </section>
