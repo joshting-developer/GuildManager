@@ -13,6 +13,8 @@ export class InnerPowerError extends Error {
 export function validateInnerPowerConfig(input) {
   if (!input || typeof input !== 'object' || Array.isArray(input))
     throw new InnerPowerError('配置資料格式不正確');
+  if (input.slot !== undefined && (!Number.isInteger(input.slot) || input.slot < 1 || input.slot > 4))
+    throw new InnerPowerError('套路位置須為 1–4');
   if (typeof input.name !== 'string' || !input.name.trim() || [...input.name.trim()].length > 64 || /[\u0000-\u001f\u007f]/.test(input.name))
     throw new InnerPowerError('請填寫 1–64 字的配置名稱');
   if (input.type !== 'defense' || input.formulaVersion !== defenseFormulaVersion)

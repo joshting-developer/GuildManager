@@ -64,3 +64,21 @@ test('inner power follows member rename and UID correction, with bounded search 
   assert.equal((await repo.searchInnerPowerMembers({ q: '%' })).members.length, 0);
   assert.equal(Number((await db.query('SELECT COUNT(*) AS count FROM inner_power_configs'))[0].count), 1);
 }));
+
+
+test('explicit routine slots preserve position, replay and concurrent conflict protection', async () => withApp(async app => {
+  const admin = await app.admin();
+  await app.repository.addMember(person('slots'));
+  const path = '/inner-power/members/slots/configs';
+  for (const slot of [0, 5, 1.5, '2', null]) assert.equal((await admin.request(path, 'POST', { ...config(`invalid-${slot}`), slot })).status, 422);
+  const input = { ...config('slot4'), slot: 4 };
+  const saved = await (await admin.request(path, 'POST', input)).json();
+  assert.equal(saved.config.slot, 4);
+  assert.deepEqual(await (await admin.request(path, 'POST', input)).json(), saved);
+  assert.equal((await admin.request(path, 'POST', { ...input, slot: 3 })).status, 409);
+  const results = await Promise.all([1, 2].map(i => admin.request(path, 'POST', { ...config(`race-slot-${i}`), slot: 2 })));
+  assert.deepEqual(results.map(r => r.status).sort(), [200, 409]);
+  assert.equal((await admin.request(`${path}/${saved.config.id}`, 'PATCH', { ...config('move'), revision: saved.config.revision, slot: 1 })).status, 409);
+  const list = await (await admin.request(path)).json();
+  assert.deepEqual(list.configs.map(c => c.slot), [2, 4]);
+}));
