@@ -1,9 +1,10 @@
 <script setup>
-import { computed, ref } from 'vue';
+import { computed, ref, watch } from 'vue';
 import MemberPicker from './MemberPicker.vue';
 import { createInnerPowerClient } from '../../api/inner-power.js';
 import { compareInnerPowerConfigs } from '../../domain/inner-power-config.js';
 import { defenseFields } from '../../domain/inner-power.js';
+const props = defineProps({ member: Object, configs: { type: Array, default: () => [] } });
 const client = createInnerPowerClient();
 const sides = ref([{ member: null, configs: [], id: null, loading: false, error: '', version: 0 }, { member: null, configs: [], id: null, loading: false, error: '', version: 0 }]);
 const left = computed(() => sides.value[0].configs.find(c => c.id === sides.value[0].id));
@@ -21,6 +22,12 @@ async function selectMember(side, member) {
   } catch (e) { if (side.version === version) side.error = e.message; }
   finally { if (side.version === version) side.loading = false; }
 }
+watch([() => props.member?.uid, () => props.configs], () => {
+  for (const side of sides.value) {
+    ++side.version; side.member = props.member || null; side.configs = [...props.configs];
+    side.id = null; side.error = ''; side.loading = false;
+  }
+}, { immediate: true });
 </script>
 <template>
   <section aria-label="套路比較">

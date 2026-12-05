@@ -12,6 +12,7 @@ const client = createInnerPowerClient();
 const member = ref(null), tab = ref(1), drafts = ref([]), ready = ref(false);
 const busy = ref(false), error = ref(''), notice = ref(''), confirmingDelete = ref(false), copying = ref(false), copyTarget = ref(null);
 const cache = new Map();
+const savedConfigs = ref([]);
 const active = computed(() => drafts.value[tab.value - 1]);
 const emptySlots = computed(() => drafts.value.flatMap((draft, index) => {
   const hasContent = draft.id || draft.name.trim() || draft.values.some(v => v !== '' && Number(v) !== 0) || JSON.stringify(draft.traits) !== JSON.stringify(defaultDefenseTraits);
@@ -35,13 +36,14 @@ async function run(work) {
   try { await work(); } catch (e) { error.value = e.message; } finally { busy.value = false; emit('busy', false); }
 }
 async function changeMember(value) {
-  snapshot(); if (member.value && ready.value) cache.set(member.value.uid, drafts.value);
+  snapshot(); if (member.value && ready.value) cache.set(member.value.uid, { drafts: drafts.value, configs: savedConfigs.value });
   const first = !member.value;
-  member.value = value; drafts.value = []; ready.value = false; pending = null;
+  member.value = value; drafts.value = []; savedConfigs.value = []; ready.value = false; pending = null;
   if (!value) return;
-  if (cache.has(value.uid)) { drafts.value = cache.get(value.uid); ready.value = true; show(); return; }
+  if (cache.has(value.uid)) { const cached = cache.get(value.uid); drafts.value = cached.drafts; savedConfigs.value = cached.configs; ready.value = true; show(); return; }
   await run(async () => {
     const data = await client.list(value.uid);
+    savedConfigs.value = data.configs;
     drafts.value = [1, 2, 3, 4].map(slot => {
       const config = data.configs.find(c => c.slot === slot);
       return config ? { ...config, values: [...config.values], traits: [...config.traits] } : empty();
@@ -62,14 +64,15 @@ async function save() {
     const input = { name: draft.name, slot: tab.value, type: 'defense', formulaVersion: defenseFormulaVersion, values: draft.values.map(v => Number(v || 0)), traits: [...draft.traits], ...(draft.id ? { revision: draft.revision } : {}) };
     input.requestId = requestId(['save', member.value.uid, draft.id, input]);
     const data = await client.save(member.value.uid, draft.id, input);
-    pending = null; drafts.value[tab.value - 1] = data.config; show(); notice.value = '套路已儲存';
+    pending = null; savedConfigs.value = [...savedConfigs.value.filter(c => c.id !== data.config.id), data.config]; drafts.value[tab.value - 1] = { ...data.config, values: [...data.config.values], traits: [...data.config.traits] }; show(); notice.value = '套路已儲存';
   });
 }
 async function reload() {
   await run(async () => {
     const data = await client.list(member.value.uid);
+    savedConfigs.value = data.configs;
     const config = data.configs.find(c => c.slot === tab.value);
-    drafts.value[tab.value - 1] = config || empty(); show(); notice.value = '已重新載入此套路';
+    drafts.value[tab.value - 1] = config ? { ...config, values: [...config.values], traits: [...config.traits] } : empty(); show(); notice.value = '已重新載入此套路';
   });
 }
 async function remove() {
@@ -77,6 +80,7 @@ async function remove() {
     const input = { revision: active.value.revision };
     input.requestId = requestId(['delete', member.value.uid, active.value.id, input]);
     await client.remove(member.value.uid, active.value.id, input);
+    savedConfigs.value = savedConfigs.value.filter(c => c.id !== active.value.id);
     pending = null; confirmingDelete.value = false; drafts.value[tab.value - 1] = empty(); show(); notice.value = '套路已刪除';
   });
 }
@@ -89,8 +93,8 @@ function copy() {
 <template>
   <section class="member-configs" aria-label="成員套路">
     <MemberPicker :model-value="member" :disabled="busy" @update:model-value="changeMember" />
-    <v-tabs :model-value="tab" class="config-tabs mt-3" color="primary" grow aria-label="成員套路分頁" @update:model-value="changeTab">
-      <v-tab v-for="slot in 4" :id="`config-tab-${slot}`" :key="slot" :value="slot" :aria-controls="`config-panel-${slot}`" :disabled="busy">套路 {{ slot }}</v-tab>
+    <v-tabs :model-value="tab" class="config-tabs mt-3" :height="64" color="primary" grow aria-label="成員套路分頁" @update:model-value="changeTab">
+      <v-tab v-for="slot in 4" :id="`config-tab-${slot}`" :key="slot" :value="slot" :aria-controls="`config-panel-${slot}`" :disabled="busy" :title="drafts[slot - 1]?.name || `套路 ${slot}`"><span class="slot-label"><span>套路 {{ slot }}</span><span class="slot-name">{{ drafts[slot - 1]?.name || '未命名' }}</span></span></v-tab>
       <v-tab id="config-tab-compare" value="compare" aria-controls="config-panel-compare" :disabled="busy">套路比較</v-tab>
     </v-tabs>
     <v-alert v-if="error" class="mt-3" type="error" variant="tonal">{{ error }}<v-btn v-if="!ready && member" variant="text" @click="changeMember(member)">重試載入</v-btn></v-alert>
@@ -109,7 +113,7 @@ function copy() {
       </template>
       <p v-else-if="!member">選擇成員後可儲存套路</p>
     </div>
-    <div v-show="tab === 'compare'" id="config-panel-compare" role="tabpanel" aria-labelledby="config-tab-compare" class="mt-4"><ComparisonPanel v-if="tab === 'compare'" /></div>
+    <div v-show="tab === 'compare'" id="config-panel-compare" role="tabpanel" aria-labelledby="config-tab-compare" class="mt-4"><ComparisonPanel v-if="tab === 'compare'" :member="member" :configs="savedConfigs" /></div>
     <v-dialog v-model="copying" max-width="440">
       <v-card title="複製套路">
         <v-card-text><v-select v-model="copyTarget" :items="emptySlots" label="複製到空套路" variant="outlined" hide-details /></v-card-text>
@@ -129,5 +133,9 @@ function copy() {
 .config-editor { display: flex; align-items: center; gap: 12px; }
 .config-editor :deep(.v-input) { min-width: 0; }
 .config-actions { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 8px; }
-.config-tabs :deep(.v-tab) { min-width: 0; padding-inline: 8px; }
+.config-tabs :deep(.v-slide-group__content) { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); width: 100%; }
+.config-tabs :deep(.v-tab) { min-width: 0; max-width: 100%; padding-inline: 2px; }
+.config-tabs :deep(.v-btn__content) { min-width: 0; max-width: 100%; }
+.slot-label { display: flex; flex-direction: column; min-width: 0; max-width: 100%; gap: 2px; }
+.slot-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 13px; font-weight: 400; }
 </style>
