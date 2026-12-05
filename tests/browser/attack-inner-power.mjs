@@ -56,9 +56,9 @@ try {
     // 切回套路 2 會載入已存數值
     await panel.getByRole('tab', { name: /套路 2/ }).click();
     assert.equal(await panel.getByLabel('破防', { exact: true }).inputValue(), '1652');
-    assert.match(await panel.locator('.attack-summary').innerText(), /1,260/);
+    assert.match(await panel.locator('.attack-summary').innerText(), /280/);
     await page.screenshot({ path: `${output}/routines-${width}-${theme}.png`, fullPage: true });
-    // 套路比較：A 套路 1、B 套路 4, 破防差 3 份 × 140 × 4.5
+    // 套路比較：A 套路 1、B 套路 4, 破防差 3 份 × 140
     await panel.getByRole('tab', { name: '套路比較', exact: true }).click();
     const pick = async (label, name) => {
       await panel.locator('.v-select').filter({ has: page.getByLabel(label, { exact: true }) }).locator('.v-field').click();
@@ -68,7 +68,7 @@ try {
     await pick('B 已儲存套路', '進攻4');
     const table = panel.getByRole('region', { name: /配置比較表格/ });
     await table.waitFor();
-    assert.match(await panel.getByText(/差值：/).innerText(), /\+1,890/);
+    assert.match(await panel.getByText(/差值：/).innerText(), /\+420/);
     assert.ok((await table.innerText()).includes('坦度・氣盾'));
     await page.screenshot({ path: `${output}/compare-${width}-${theme}.png`, fullPage: true });
     // 防守分頁維持獨立, 不會看到進攻套路

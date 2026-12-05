@@ -1,7 +1,7 @@
 import { calculateAttack, attackOutputFields, attackTankFields, attackClasses, attackClassTraits, attackPercentTraits } from './attack-inner-power.js';
 import { InnerPowerError, validateConfigBase } from './inner-power-config.js';
 
-export const attackFormulaVersion = 'tw-attack-3.1.1-x4.5';
+export const attackFormulaVersion = 'tw-attack-3.1.1';
 
 const numbers = (list, length) => Array.isArray(list) && list.length === length && list.every(value => typeof value === 'number' && Number.isFinite(value) && value >= 0);
 

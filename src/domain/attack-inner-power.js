@@ -1,6 +1,5 @@
 // 3.1.1 進攻團抗拆內功計算器 Sheet1 C5:C18 / C24:C35。
-// 原表 1% 輸出 = 100 分；乘上 attackScale 對齊防守表刻度, 各項比例與排名不變。
-export const attackScale = 4.5;
+// 原表 1% 輸出 = 100 分, 與防守表是不同的評分體系, 兩邊分數不互相換算。
 export const attackOutputFields = [
   '破防', '攻擊', '最大/小攻擊', '力量/氣海', '會心', '命中', '全元素攻', '流派元素攻',
   '身法', '根骨', '耐力', '普通內功靈韻', '昆吾/灼鋒靈韻', '日月/破霄靈韻',
@@ -13,9 +12,9 @@ export const attackClasses = ['神像', '玄機', '碎夢', '龍吟', '血河', 
 export const attackClassTraits = ['堅骨靈根', '雪魄', '無', '裂星', '劍骨凌'];
 export const attackPercentTraits = ['向天歌', '一線牽'];
 export const defaultAttackOptions = { className: '神像', classTrait: '劍骨凌', percentTrait: '一線牽' };
-// 原表 Sheet4 的總分區間, 門檻同乘 attackScale；＞5000、＞3500 不含門檻本身。
+// 原表 Sheet4 的總分區間；＞5000、＞3500 不含門檻本身。
 const ranks = [[5000, '拆道萬古如長夜', true], [3500, '世間無我這般人', true], [3000, '手握日月摘星辰'], [2500, '拆之巔、傲世間'], [2000, '塔已有取死之道'], [1500, '可擔飲水機大任'], [0, '不如試用內功']];
-export const attackRanks = ranks.map(([min, label, strict = false]) => ({ min: min * attackScale, label, strict }));
+export const attackRanks = ranks.map(([min, label, strict = false]) => ({ min, label, strict }));
 const baseHealth = 122454;
 
 function parse(values, length) {
@@ -71,16 +70,15 @@ export function calculateAttack(output, tank, options = defaultAttackOptions) {
   const outputGain = outputGains.reduce((sum, gain) => sum + gain, 0);
   // 坦度 2% 折算輸出 1%。
   const tankGain = tankGains.reduce((sum, gain) => sum + gain, 0) / 2;
-  const original = (outputGain + tankGain) * 10000;
-  if (!Number.isFinite(original)) return null;
-  const score = (gain) => gain * 10000 * attackScale;
-  const total = original * attackScale;
+  const total = (outputGain + tankGain) * 10000;
+  if (!Number.isFinite(total)) return null;
+  const score = (gain) => gain * 10000;
   // 百分比換算會產生浮點誤差, 評級前先去掉 1e-6 以下的尾數, 避免剛好落在門檻時誤判。
   const rounded = Math.round(total * 1e6) / 1e6;
   return {
     outputScores: outputGains.map(score),
     tankScores: tankGains.map(gain => score(gain / 2)),
-    outputGain, tankGain, original, total,
+    outputGain, tankGain, total,
     rank: attackRanks.find(({ min, strict }) => strict ? rounded > min : rounded >= min).label,
   };
 }

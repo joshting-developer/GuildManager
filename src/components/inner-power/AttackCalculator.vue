@@ -3,7 +3,7 @@ import { computed, reactive, ref, watch } from 'vue';
 import { VExpansionPanels, VExpansionPanel, VExpansionPanelText } from 'vuetify/components';
 import MemberConfigs from './MemberConfigs.vue';
 import { attackKind } from './config-kinds.js';
-import { calculateAttack, attackScale, attackOutputFields, attackTankFields, attackClasses, attackClassTraits, attackPercentTraits, defaultAttackOptions, attackRanks } from '../../domain/attack-inner-power.js';
+import { calculateAttack, attackOutputFields, attackTankFields, attackClasses, attackClassTraits, attackPercentTraits, defaultAttackOptions, attackRanks } from '../../domain/attack-inner-power.js';
 
 const props = defineProps({ loggedIn: Boolean });
 const emit = defineEmits(['login']);
@@ -39,7 +39,7 @@ function reset() {
         <div>
           <span>進攻總分</span><strong>{{ format(result?.total) }}</strong>
           <span v-if="result">{{ result.rank }}</span><span v-else role="alert">請修正輸入數值</span>
-          <span v-if="result" class="attack-meta">輸出 {{ percent(result.outputGain) }} · 坦度折算 {{ percent(result.tankGain) }} · 原表 {{ format(result.original) }} 分</span>
+          <span v-if="result" class="attack-meta">輸出 {{ percent(result.outputGain) }} · 坦度折算 {{ percent(result.tankGain) }}</span>
         </div>
         <v-btn variant="text" :disabled="configBusy" @click="reset">重設</v-btn>
       </div>
@@ -78,8 +78,8 @@ function reset() {
         </v-expansion-panel>
         <v-expansion-panel title="計分說明">
           <v-expansion-panel-text>
-            <p>原表以 1% 輸出收益 = 100 分計算, 此處總分與各項評分再乘 {{ attackScale }} 倍, 對齊防守計算的刻度；各項比例與排名和原表相同, 原表分數列在總分旁</p>
-            <p class="mt-2">坦度 2% 折算輸出 1%, 各項坦度評分已折半；未填坦度時原表建議自行加 400 分（此處刻度約 {{ format(400 * attackScale) }} 分）</p>
+            <p>依原表以 1% 輸出收益 = 100 分計算；與防守計算是不同的評分體系, 兩邊分數不能直接比較</p>
+            <p class="mt-2">坦度 2% 折算輸出 1%, 各項坦度評分已折半；未填坦度時原表建議自行加 400 分</p>
             <p class="mt-2">氣血只計算超過基礎 122,454 的部分, 氣血與格擋按 0.8 倍計算；御鐵衣的氣盾乘 1.2。命中不計分</p>
             <p class="mt-2">靈韻填攜帶數量；普通內功靈韻含破戟、汲川、嘯凌雲、掠時紋、熔甲、梵鈴決、逢虛等, 統一以 1.4% 計算</p>
             <p class="mt-2">預設攜帶劍心神特；血河僅計算百分比攻/元特質, 天賦傷害未計入</p>

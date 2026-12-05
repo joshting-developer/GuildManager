@@ -31,7 +31,7 @@ export const attackKind = {
   clone: config => ({ output: [...config.output], tank: [...config.tank], options: { ...config.options } }),
   hasContent: draft => [...draft.output, ...draft.tank].some(v => v !== '' && Number(v) !== 0) || JSON.stringify(draft.options) !== JSON.stringify(defaultAttackOptions),
   toInput: draft => ({ type: 'attack', formulaVersion: attackFormulaVersion, output: draft.output.map(v => Number(v || 0)), tank: draft.tank.map(v => Number(v || 0)), options: { ...draft.options } }),
-  formulaNote: '3.1.1 進攻抗拆評分（原表 ×4.5）, 差值為 B − A',
+  formulaNote: '3.1.1 進攻抗拆評分（1% 輸出 = 100 分）, 差值為 B − A；與防守分數為不同體系',
   compare(left, right) {
     const result = compareAttackConfigs(left, right);
     if (!result) return null;
