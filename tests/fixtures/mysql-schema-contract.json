@@ -1,5 +1,7 @@
 {
   "tables": [
+    "attack_inner_power_configs",
+    "attack_inner_power_requests",
     "attendance_records",
     "attendance_requests",
     "auth_accounts",
@@ -386,9 +388,24 @@
       "request_id",
       "input_hash",
       "result_json"
+    ],
+    "attack_inner_power_configs": [
+      "id",
+      "member_uid",
+      "slot",
+      "name",
+      "config_json",
+      "revision",
+      "updated_at"
+    ],
+    "attack_inner_power_requests": [
+      "request_id",
+      "input_hash",
+      "result_json"
     ]
   },
   "foreignKeys": [
+    "attack_inner_power_configs.member_uid.members.uid",
     "attendance_records.event_id.scheduled_events.id",
     "attendance_records.member_uid.members.uid",
     "auth_sessions.account_id.auth_accounts.id",

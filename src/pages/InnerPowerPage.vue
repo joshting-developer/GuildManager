@@ -1,6 +1,8 @@
 <script setup>
 import { computed, reactive, ref, watch } from 'vue';
 import MemberConfigs from '../components/inner-power/MemberConfigs.vue';
+import AttackCalculator from '../components/inner-power/AttackCalculator.vue';
+import { defenseKind } from '../components/inner-power/config-kinds.js';
 import { VExpansionPanels, VExpansionPanel, VExpansionPanelText } from 'vuetify/components';
 import { calculateDefense, defenseFields, defenseTraits, defaultDefenseTraits } from '../domain/inner-power.js';
 
@@ -32,10 +34,10 @@ function reset() {
       <v-tab id="inner-defense-tab" value="defense" aria-controls="inner-defense-panel">防守</v-tab>
     </v-tabs>
       <div v-show="tab === 'attack'" id="inner-attack-panel" role="tabpanel" aria-labelledby="inner-attack-tab">
-        <v-alert class="mt-6" type="info" variant="tonal">進攻計算尚未提供資料, 待補上計算表後開放</v-alert>
+        <AttackCalculator :logged-in="props.loggedIn" @login="emit('login')" />
       </div>
       <div v-show="tab === 'defense'" id="inner-defense-panel" role="tabpanel" aria-labelledby="inner-defense-tab">
-        <MemberConfigs v-if="props.loggedIn" :values="values" :traits="selected" :valid="!!result" @load="loadConfig" @busy="configBusy = $event" @compare="comparing = $event" />
+        <MemberConfigs v-if="props.loggedIn" :kind="defenseKind" :current="{ values, traits: selected }" :valid="!!result" @load="loadConfig" @busy="configBusy = $event" @compare="comparing = $event" />
         <p v-else class="mt-4"><v-btn class="login-features" variant="text" color="primary" @click="emit('login')">登入後可儲存成員配置、比較兩套內功</v-btn></p>
         <div v-show="!comparing">
           <div class="defense-summary mt-4" aria-live="polite" aria-atomic="true">

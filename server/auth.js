@@ -88,7 +88,7 @@ export function installAuth(app, repository, { now = Date.now, secureCookies = p
       request.path !== '/auth/logout' &&
       !request.participationAccess &&
       request.path !== '/calendar/members' &&
-      !/^\/inner-power\/(?:members|members\/[^/]+\/configs(?:\/[^/]+)?)$/i.test(request.path) &&
+      !/^\/inner-power\/(?:members|(?:attack\/)?members\/[^/]+\/configs(?:\/[^/]+)?)$/i.test(request.path) &&
       !battleReadRequest(request) &&
       !memberManagementRequest(request)
     )

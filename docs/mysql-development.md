@@ -189,3 +189,7 @@ GUILD_MYSQL_REPOSITORY_TEST_CONFIG=/path/to/private/repositorytest.json node tes
 ```
 
 需要可用的 Chrome 與 Playwright；若 Playwright 安裝於其他位置，可用 `PLAYWRIGHT_MODULE` 指定其模組入口。案例使用真實 HTTP／MySQL，涵蓋三種寬度及明暗模式的名稱分頁、職業欄錯誤提示、副職業選人、報名與請假送出，以及幫會／俱樂部名單和手動輸入的影片上傳。成功後驗證表單清空，並重建 Repository 讀回 MySQL 保存結果；注入一次 HTTP 503 驗證失敗不寫入、保留草稿，重試成功後才清空。截圖預設留在忽略的 `.local/video-name-redo`；這些候選圖不代表視覺基準已獲核准。請勿與其他測試同時使用同一個 schema。
+
+## 進攻內功套路瀏覽器驗證
+
+先執行 `npm run build`，再以同樣方式執行 `node tests/browser/attack-inner-power.mjs`。案例涵蓋三種寬度及明暗模式：登入後選成員、在四個進攻套路各自儲存並讀回 MySQL、切換套路載入數值、進攻套路比較，以及防守分頁維持獨立且可另存防守套路。截圖預設留在忽略的 `.local/attack-inner-power`。

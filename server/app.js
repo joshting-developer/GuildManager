@@ -105,6 +105,10 @@ export function createApp(repository, { authNow, notifier = null, log = console,
   app.post('/api/inner-power/members/:uid/configs', async (request, response) => response.json(await repository.saveInnerPowerConfig(request.params.uid, null, request.body, attendanceAccess(request, ['admin', 'manager', 'member']))));
   app.patch('/api/inner-power/members/:uid/configs/:id', async (request, response) => response.json(await repository.saveInnerPowerConfig(request.params.uid, request.params.id, request.body, attendanceAccess(request, ['admin', 'manager', 'member']))));
   app.delete('/api/inner-power/members/:uid/configs/:id', async (request, response) => response.json(await repository.deleteInnerPowerConfig(request.params.uid, request.params.id, request.body, attendanceAccess(request, ['admin', 'manager', 'member']))));
+  app.get('/api/inner-power/attack/members/:uid/configs', async (request, response) => response.json(await repository.listAttackInnerPowerConfigs(request.params.uid)));
+  app.post('/api/inner-power/attack/members/:uid/configs', async (request, response) => response.json(await repository.saveAttackInnerPowerConfig(request.params.uid, null, request.body, attendanceAccess(request, ['admin', 'manager', 'member']))));
+  app.patch('/api/inner-power/attack/members/:uid/configs/:id', async (request, response) => response.json(await repository.saveAttackInnerPowerConfig(request.params.uid, request.params.id, request.body, attendanceAccess(request, ['admin', 'manager', 'member']))));
+  app.delete('/api/inner-power/attack/members/:uid/configs/:id', async (request, response) => response.json(await repository.deleteAttackInnerPowerConfig(request.params.uid, request.params.id, request.body, attendanceAccess(request, ['admin', 'manager', 'member']))));
   app.get('/api/admin/discord-settings', async (_request, response) => response.json(await repository.getDiscordSettings()));
   app.patch('/api/admin/discord-settings', async (request, response) => {
     response.json(await repository.saveDiscordSettings(request.body, attendanceAccess(request, ['admin'])));
