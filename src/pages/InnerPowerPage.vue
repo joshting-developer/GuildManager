@@ -54,7 +54,7 @@ function reset() {
             <v-expansion-panel title="一木周天與靈韻">
               <v-expansion-panel-text>
                 <div class="defense-choices">
-                  <div v-for="(label, offset) in defenseFields.slice(13)" :key="label" class="defense-choice">
+                  <div v-for="(label, offset) in defenseFields.slice(13)" :key="label" class="defense-choice" :class="{ 'defense-choice--numeric': label === '其他靈韻' }">
                     <v-text-field :disabled="configBusy" v-if="label === '其他靈韻'" v-model="values[offset + 13]" :label="label" type="number" min="0" step="any" inputmode="decimal" variant="outlined" density="compact" hide-details="auto"
                       :error-messages="values[offset + 13] !== '' && (!Number.isFinite(Number(values[offset + 13])) || Number(values[offset + 13]) < 0) ? '請輸入大於或等於 0 的數字' : []" />
                     <v-checkbox :disabled="configBusy" v-else v-model="values[offset + 13]" :label="label" :true-value="1" :false-value="0" density="compact" hide-details />
@@ -98,6 +98,8 @@ function reset() {
 .defense-choices { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 4px 20px; }
 .defense-choice { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
 .defense-choice > span { font-variant-numeric: tabular-nums; }
+.defense-choice--numeric { display: grid; grid-template-columns: minmax(0, 1fr); gap: 4px; }
+.defense-choice--numeric > span { text-align: right; overflow-wrap: anywhere; }
 @media (max-width: 900px) { .defense-inputs { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
 @media (max-width: 600px) {
   .defense-inputs { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
