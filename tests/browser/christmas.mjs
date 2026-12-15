@@ -89,21 +89,29 @@ try {
     await visit(name);
     if (['events', 'members', 'lineups', 'magament'].includes(name)) await shot('page-' + name);
   }
-  const download = async (style) => {
+  const download = async (style, mode) => {
     await page.getByLabel('排表圖片佈景').selectOption(style);
     assert.equal(await page.getByLabel('排表圖片格式').count(), 0);
     const done = page.waitForEvent('download');
-    await page.locator('.lineup-heading-actions button').first().click();
+    await page.getByRole('button', { name: '下載 JPG' }).click();
     const file = await done;
     assert.equal(await file.failure(), null);
+    assert.equal(await page.getByText(/排表圖片下載失敗/).count(), 0);
+    await page.getByText('已下載 JPG，內容為目前排表。', { exact: true }).waitFor({ state: 'attached' });
     assert.equal(file.suggestedFilename().includes('聖誕'), style !== 'normal');
     assert.ok(file.suggestedFilename().endsWith('.jpg'));
-    await file.saveAs(path.join(output, `download-${style}.jpg`));
+    await file.saveAs(path.join(output, `download-${page.viewportSize().width}-${mode}-${style}.jpg`));
     console.log('PASS browser download', file.suggestedFilename());
   };
-  await download('auto');
-  await download('normal');
-  await download('christmas');
+  for (const width of [1440, 768, 390]) {
+    await page.setViewportSize({ width, height: 900 });
+    for (const mode of ['normal', 'focus']) {
+      if (mode === 'focus') await page.getByText('專注排表', { exact: true }).click();
+      for (const style of ['auto', 'normal', 'christmas']) await download(style, mode);
+      if (mode === 'focus') await page.locator('#exit-lineup-focus').click();
+    }
+  }
+  await page.setViewportSize({ width: 1440, height: 1060 });
   await visit('lottery');
   await shot('page-lottery');
   for (const [mode, reduced] of [['轉盤', false], ['轉盤', true], ['賽馬', true]]) {
