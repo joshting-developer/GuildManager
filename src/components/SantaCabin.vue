@@ -25,6 +25,7 @@ function knock() {
 
 <template>
   <div class="cabin-scene">
+    <span :key="scene" class="roof" :class="{ falling: scene }" aria-hidden="true"></span>
     <button type="button" aria-label="敲敲小屋" @click="knock"></button>
     <div v-if="scene" class="show" :class="scene" role="img" :aria-label="stories[scene]"
       @animationend.self="scene = ''" @animationcancel.self="scene = ''">
@@ -45,6 +46,26 @@ function knock() {
   background:url('../winter/cabin.png') center bottom / contain no-repeat;
   image-rendering:pixelated; pointer-events:none;
 }
+.roof {
+  position:absolute; inset:0;
+  background:url('../winter/roof-snow.svg') center / contain no-repeat;
+}
+.roof.falling {opacity:0}
+@media(prefers-reduced-motion:no-preference) {
+  .roof {animation: collect 12s steps(12) both}
+  .roof.falling {animation: slide .85s ease-in both}
+}
+@keyframes collect {
+  from {opacity:0; transform:translateY(5%)}
+  to {opacity:1; transform:none}
+}
+@keyframes slide {
+  0% {opacity:1}
+  12% {transform:translateX(-1%)}
+  24% {transform:translateX(1%)}
+  35% {opacity:1;transform:none}
+  100% {opacity:0;transform:translateY(40%)}
+}
 button {
   appearance:none; background:transparent; border:0; padding:0; position:absolute;
   inset:15% 14% 6% 44%; pointer-events:auto; cursor:pointer; touch-action:manipulation;
@@ -52,7 +73,7 @@ button {
 button:focus-visible {outline:2px solid currentColor}
 .show {
   --duration: 3.6s;
-  position:absolute; inset:0 0 0 -65%; overflow:hidden;
+  position:absolute; inset:0 0 0 -70%; overflow:hidden;
   animation: curtain var(--duration) linear both;
 }
 .show > * {position:absolute; animation-duration:var(--duration); animation-fill-mode:both}
@@ -113,7 +134,7 @@ b {
   .cabin-scene {width:min(31%,160px);bottom:auto;top:14px}
 }
 @media(max-width:680px) {
-  .show {left:-35%}
+  .show {left:-40%}
   b {font-size:14px; padding:1px 4px}
   .beacon {left:71%}
 }

@@ -219,3 +219,9 @@
   .winter-home .brand::after { top: -4px; left: -7px; width: 23px; height: 20px; }
   .winter-home #events-title::after { width: 30px; height: 20px; }
 }
+
+@media (max-width: 520px) {
+  [data-christmas] .winter-home .page-heading .page-subtitle {
+    text-wrap: balance;
+  }
+}
