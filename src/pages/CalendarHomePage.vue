@@ -1,5 +1,6 @@
 <script setup>
 import { inject } from 'vue';
+import WinterTown from '../components/WinterTown.vue';
 import SantaCabin from '../components/SantaCabin.vue';
 import MonthCalendar from './MonthCalendar.vue';
 
@@ -15,4 +16,5 @@ const christmas = inject('christmas', null);
     <SantaCabin v-if="christmas" />
   </section>
   <MonthCalendar :management="false" />
+  <WinterTown v-if="christmas" />
 </template>

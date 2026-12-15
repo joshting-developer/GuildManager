@@ -1,87 +1,138 @@
 <script setup>
-import SantaFigure from './SantaFigure.vue';
 import { ref } from 'vue';
 
-const replay = ref(0);
+const stories = {
+  gift: '禮物盒跳出橘貓，聖誕老人追著牠跑',
+  rally: '聖誕老人騎麋鹿喊幫戰集合，才想起要確認星期幾',
+};
+const scene = ref('');
+let previous = '';
+let knocks = 0;
+let last = -Infinity;
+
+function knock() {
+  if (scene.value) return;
+  const now = performance.now();
+  knocks = now - last < 750 ? knocks + 1 : 1;
+  last = now;
+  if (knocks < 3) return;
+  knocks = 0;
+  const choices = Object.keys(stories).filter(key => key !== previous);
+  previous = choices[Math.floor(Math.random() * choices.length)];
+  scene.value = previous;
+}
 </script>
 
 <template>
   <div class="cabin-scene">
-    <svg :key="replay" viewBox="0 0 620 160" aria-hidden="true">
-      <g class="door">
-        <rect x="444" y="112" width="17" height="29" rx="2" fill="#603925" stroke="#d59e56" />
-        <circle cx="457" cy="126" r="2" fill="#ffda76" />
-      </g>
-      <g class="walker" stroke-linejoin="round">
-        <ellipse cy="56" rx="46" ry="4" fill="#769c9d" opacity=".45"/>
-        <path class="boot left" fill="#202e37" d="M-21 39h17v17h-25q-3-8 8-9Z"/>
-        <path class="boot right" fill="#202e37" d="M4 39h17v8q12 1 9 9H4Z"/>
-        <SantaFigure />
-  <g transform="translate(-60 31)">
-    <rect width="27" height="24" fill="#27604e" rx="2"/>
-    <path stroke="#f7cb71" stroke-width="5" d="M14 0V24M-1 5H28"/>
-    <path d="M14 0Q-3-9 7-10Q13-10 14 0Q22-16 25-8Q26-3 14 0" fill="none" stroke="#e5b55c" stroke-width="3"/>
-  </g>
-      </g>
-    </svg>
-    <button type="button" title="敲敲門，請聖誕老人出來" aria-label="重播聖誕老人出門" @click="replay++"></button>
+    <button type="button" aria-label="敲敲小屋" @click="knock"></button>
+    <div v-if="scene" class="show" :class="scene" role="img" :aria-label="stories[scene]"
+      @animationend.self="scene = ''" @animationcancel.self="scene = ''">
+      <template v-if="scene === 'gift'">
+        <i class="chaser"></i><i class="box"></i><i class="cat"></i>
+      </template>
+      <template v-else>
+        <span class="beacon"></span><i class="rider"></i>
+        <b class="call">幫戰集合！</b><b class="oops">今天星期幾？</b>
+      </template>
+    </div>
   </div>
 </template>
 
 <style scoped>
 .cabin-scene {
-  position:absolute;
-  right:0;
-  bottom:0;
-  height:100%;
-  aspect-ratio:620/160;
-  pointer-events:none;
+  position:absolute; right:1%; bottom:0; width:min(34%,245px); aspect-ratio:94/52;
+  background:url('../winter/cabin.png') center bottom / contain no-repeat;
+  image-rendering:pixelated; pointer-events:none;
 }
-svg {display:block;width:100%;height:100%}
 button {
-  appearance:none;
-  background:transparent;
-  border:0;
-  padding:0;
-  position:absolute;
-  left:66%;
-  top:45%;
-  width:20%;
-  height:55%;
-  min-height:32px;
-  border-radius:12px;
-  pointer-events:auto;
-  cursor:pointer;
+  appearance:none; background:transparent; border:0; padding:0; position:absolute;
+  inset:15% 14% 6% 44%; pointer-events:auto; cursor:pointer; touch-action:manipulation;
 }
-button:focus-visible {outline:3px solid #d4a842}
-.walker {transform:translate(305px,99px) scale(.98)}
-.door {transform-origin:444px 125px; transform:scaleX(-.72)}
-@media (max-width:960px) {
-  .cabin-scene {height:65px;top:25px;right:-24px}
+button:focus-visible {outline:2px solid currentColor}
+.show {
+  --duration: 3.6s;
+  position:absolute; inset:0 0 0 -65%; overflow:hidden;
+  animation: curtain var(--duration) linear both;
 }
-@media (max-width:600px) {
-  .cabin-scene {height:auto;width:58%;right:0;bottom:auto}
+.show > * {position:absolute; animation-duration:var(--duration); animation-fill-mode:both}
+i {
+  width:26%; aspect-ratio:1; bottom:3%; left:61%;
+  background:url('../winter/stories.png') no-repeat var(--frame,0%) center / 800% 100%;
 }
-@media (prefers-reduced-motion:no-preference) {
-  .door {animation:open-door .7s .15s both}
-  .walker {animation:walk-out 3.2s .5s both}
-  .boot {animation:step .64s .5s 5}
-  .right {animation-delay:.82s}
-  .body {animation:bob .32s .5s 10}
+@keyframes curtain {0%,100% {opacity:0} 6%,92% {opacity:1}}
+.chaser {animation-name:chase}
+.box {--frame:14.2857%; width:20%; left:48%; animation-name:pop}
+.cat {--frame:28.5714%; width:22%; left:47%; animation-name:escape}
+@keyframes chase {
+  0% {transform:translateX(35%) scale(.4)}
+  20%,42% {transform:none}
+  49% {transform:translate(30%,-28%) rotate(18deg)}
+  56% {transform:translateX(25%)}
+  68% {transform:translate(-40%,-16%)}
+  77% {transform:translateX(-100%)}
+  86% {transform:translate(-190%,-16%)}
+  100% {transform:translateX(-300%)}
 }
-@keyframes open-door {from{transform:scaleX(1)} to{transform:scaleX(-.72)}}
-@keyframes walk-out {
-  0% {transform:translate(453px,127px) scale(.16);opacity:0}
-  12% {transform:translate(452px,127px) scale(.23);opacity:1}
-  33% {transform:translate(427px,124px) scale(.42)}
-  65% {transform:translate(370px,112px) scale(.7)}
-  100% {transform:translate(305px,99px) scale(.98)}
+@keyframes pop {
+  0% {transform:translate(70%,-20%) scale(.3)}
+  20%,30% {transform:none}
+  33%,39% {transform:rotate(-14deg)}
+  36%,42% {transform:rotate(14deg)}
+  50%,100% {transform:scale(1.3,.15);opacity:0}
 }
-@keyframes step {
-  0%,100% {transform:translate(0,0)}
-  25% {transform:translate(-8px,-9px)}
-  50% {transform:translate(-12px,0)}
-  85% {transform:translate(6px,0)}
+@keyframes escape {
+  0%,42% {transform:scale(0)}
+  53% {transform:translate(-10%,-57%)}
+  63% {transform:translateX(-55%)}
+  71% {transform:translate(-130%,-30%)}
+  82%,100% {transform:translateX(-300%)}
 }
-@keyframes bob {50% {transform:translateY(-4px)}}
+.rally {--duration:4.8s}
+.beacon {top:14%; left:76%; width:6%; aspect-ratio:1; background:#ff4545; box-shadow:0 0 9px 3px red; animation-name:signal}
+@keyframes signal {0%,14%,30%,100% {opacity:0} 8%,22% {opacity:1}}
+.rider {--frame:42.8571%; width:28%; left:32%; animation-name:ride}
+@keyframes ride {
+  0%,10% {transform:translateX(95%) scale(-.35,.35)}
+  25% {transform:translate(60%,-5%) scaleX(-1)}
+  42% {transform:translateX(-15%) scaleX(-1)}
+  49% {transform:translateX(-23%) scaleX(-1) rotate(-10deg)}
+  55%,83% {transform:none}
+  100% {transform:translateX(96%) scale(.45)}
+}
+b {
+  font:800 clamp(16px, 2vw, 21px)/1.3 system-ui; color:#101c30;
+  background:white; border:2px solid #162338; padding:3px 8px; top:1%; left:1%;
+  border-radius:6px; box-shadow:0 2px 0 #162338; white-space:nowrap;
+}
+.call {animation-name:call}
+.oops {animation-name:oops}
+@keyframes call {0%,13%,47%,100% {opacity:0} 17%,44% {opacity:1}}
+@keyframes oops {0%,52%,91%,100% {opacity:0} 56%,87% {opacity:1}}
+@media(max-width:960px) {
+  .cabin-scene {width:min(31%,160px);bottom:auto;top:14px}
+}
+@media(max-width:680px) {
+  .show {left:-35%}
+  b {font-size:14px; padding:1px 4px}
+  .beacon {left:71%}
+}
+@media(max-width:520px) {
+  .cabin-scene {width:min(32%,106px);top:28px}
+  button {
+    inset:50% auto auto 65%;
+    width:max(44px,42%);
+    height:max(44px,79%);
+    transform:translate(-50%,-50%);
+  }
+  .show {top:-14%}
+  .rally {top:-17px}
+  .beacon {top:calc(14% + 8px)}
+  b {font-size:clamp(12px,3.5vw,14px);padding:0 2px}
+}
+@media(prefers-reduced-motion:reduce) {
+  .show {--duration:2s}
+  .show > * {animation:none}
+  .box,.call,.beacon {display:none}
+}
 </style>

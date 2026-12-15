@@ -170,15 +170,13 @@
   [data-christmas] .lottery-stage .wheel-wrap {background:transparent}
 }
 
-/* Home only. Keep the workshop in the heading, clear of calendar controls. */
+/* Home decorations */
 .winter-home :is(.brand, .calendar-panel, .page-footer) {
   position: relative;
 }
 .winter-home .brand::after,
 .winter-home .calendar-panel::before,
-.winter-home .calendar-heading::after,
-.winter-home #events-title::after,
-.winter-home .page-footer::before {
+.winter-home #events-title::after {
   content: '';
   display: block;
   pointer-events: none;
@@ -202,13 +200,7 @@
   height: 4px;
   background: repeating-linear-gradient(125deg,#2b6752 0 12px,#ffefd4 12px 21px,#b94735 21px 27px,#ffefd4 27px 36px);
 }
-.winter-home .calendar-heading {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  flex-wrap: nowrap;
-  gap: 6px;
-}
+.winter-home .calendar-heading { margin-bottom: 8px; }
 .winter-home #events-title {
   display: flex;
   align-items: center;
@@ -219,23 +211,11 @@
   height: 26px;
   background: url('./holly.svg') center / contain no-repeat;
 }
-.winter-home .calendar-heading::after {
-  flex: 0 1 195px;
-  height: 76px;
-  margin-block: -8px;
-  background: url('./workshop.svg') right center / contain no-repeat;
+[data-christmas] .winter-home .page-heading:has(#calendar-home-title) {
+  background-image: url('./garland.svg'), none, linear-gradient(105deg,var(--winter-sky) 42%,var(--winter-horizon));
 }
-.winter-home .page-footer { margin-top: 80px; }
-.winter-home .page-footer::before {
-  position: absolute;
-  inset: auto 0 100%;
-  height: 75px;
-  background: url('./townscape.svg') center bottom / auto 75px repeat-x;
-}
+.winter-home .page-footer { margin-top: 14px; }
 @media (max-width: 600px) {
   .winter-home .brand::after { top: -4px; left: -7px; width: 23px; height: 20px; }
   .winter-home #events-title::after { width: 30px; height: 20px; }
-  .winter-home .calendar-heading::after { flex-basis: 43%; height: 55px; margin: 0; }
-  .winter-home .page-footer { margin-top: 56px; }
-  .winter-home .page-footer::before { height: 48px; background-size: auto 48px; }
 }
