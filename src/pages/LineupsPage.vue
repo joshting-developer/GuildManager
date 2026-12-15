@@ -1000,6 +1000,7 @@ async function downloadLineupImage() {
   });
   busy.value = true;
   exporting.value = true;
+  notice.value = '';
   error.value = '';
   try {
     const options = {
@@ -1017,7 +1018,7 @@ async function downloadLineupImage() {
     link.click();
     link.remove();
     setTimeout(() => URL.revokeObjectURL(url), 10000);
-    notice.value = `已下載 ${options.format.toUpperCase()}, 內容為目前排表。`;
+    notice.value = '已下載 JPG，內容為目前排表。';
   } catch (cause) {
     if (!disposed) error.value = `排表圖片下載失敗: ${cause.message}。請再試一次`;
   } finally {

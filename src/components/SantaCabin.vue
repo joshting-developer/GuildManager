@@ -5,13 +5,14 @@ const stories = {
   gift: '禮物盒跳出橘貓，聖誕老人追著牠跑',
   rally: '聖誕老人騎麋鹿喊幫戰集合，才想起要確認星期幾',
 };
+const active = defineModel('active');
 const scene = ref('');
 let previous = '';
 let knocks = 0;
 let last = -Infinity;
 
 function knock() {
-  if (scene.value) return;
+  if (active.value) return;
   const now = performance.now();
   knocks = now - last < 750 ? knocks + 1 : 1;
   last = now;
@@ -19,7 +20,12 @@ function knock() {
   knocks = 0;
   const choices = Object.keys(stories).filter(key => key !== previous);
   previous = choices[Math.floor(Math.random() * choices.length)];
+  active.value = 'cabin';
   scene.value = previous;
+}
+function finish() {
+  scene.value = '';
+  active.value = '';
 }
 </script>
 
@@ -28,7 +34,7 @@ function knock() {
     <span :key="scene" class="roof" :class="{ falling: scene }" aria-hidden="true"></span>
     <button type="button" aria-label="敲敲小屋" @click="knock"></button>
     <div v-if="scene" class="show" :class="scene" role="img" :aria-label="stories[scene]"
-      @animationend.self="scene = ''" @animationcancel.self="scene = ''">
+      @animationend.self="finish" @animationcancel.self="finish">
       <template v-if="scene === 'gift'">
         <i class="chaser"></i><i class="box"></i><i class="cat"></i>
       </template>
