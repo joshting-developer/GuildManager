@@ -226,7 +226,15 @@ function measureGroup(context, group) {
   };
 }
 
-export async function lineupJpeg(data) {
+export const lineupJpeg = data => renderLineup(data);
+export async function renderLineup(data, { christmas = false, format = 'jpg' } = {}) {
+  const garland = christmas ? new Image() : null;
+  if (garland) {
+    garland.src = new URL('../garland.svg', import.meta.url).href;
+    await garland.decode();
+  }
+  const top = christmas ? 64 : 0;
+  const footer = christmas ? 42 : 0;
   await document.fonts?.ready;
   const canvas = document.createElement('canvas');
   const context = canvas.getContext('2d');
@@ -247,7 +255,7 @@ export async function lineupJpeg(data) {
   const obHeight = obLines.length ? obLines.length * 34 + 24 : 0;
   const headerHeight = titleHeaderHeight + obHeight;
   const groups = data.groups.map((group) => measureGroup(context, group));
-  const contentHeight = headerHeight + groups.reduce((height, group) => height + group.height + GAP, 0) + MARGIN - GAP;
+  const contentHeight = top + footer + headerHeight + groups.reduce((height, group) => height + group.height + GAP, 0) + MARGIN - GAP;
   canvas.width = EXPORT_WIDTH;
   canvas.height = Math.max(BASE_HEIGHT, Math.ceil(contentHeight * EXPORT_SCALE));
   const height = canvas.height / EXPORT_SCALE;
@@ -262,6 +270,14 @@ export async function lineupJpeg(data) {
   context.scale(EXPORT_SCALE, EXPORT_SCALE);
   context.fillStyle = palette.background;
   context.fillRect(0, 0, WIDTH, height);
+  if (christmas) {
+    context.strokeStyle = '#c69e52';
+    context.lineWidth = 3;
+    context.strokeRect(5, 5, WIDTH - 10, height - 10);
+    for (let x = 0; x < WIDTH; x += 500) context.drawImage(garland, x, 5, 500, 58);
+    text(context, ['✦    M E R R Y   C H R I S T M A S    ✦'], WIDTH / 2, height - footer, 22, palette.title, 600, 'center');
+    context.translate(0, top);
+  }
   text(context, heading, WIDTH / 2, MARGIN, TITLE_SIZE, palette.title, 600, 'center');
   const sideY = MARGIN + (headingHeight - 24) / 2;
   text(context, [data.dateLabel || data.date], MARGIN + 4, sideY, 24, palette.title);
@@ -322,14 +338,15 @@ export async function lineupJpeg(data) {
     });
     y += group.height + GAP;
   }
-  const blob = await new Promise((resolve) => canvas.toBlob(resolve, 'image/jpeg', 0.95));
-  if (!blob || blob.type !== 'image/jpeg') throw new Error('JPG 產生失敗, 請再試一次');
+  const mime = format === 'png' ? 'image/png' : 'image/jpeg';
+  const blob = await new Promise((resolve) => canvas.toBlob(resolve, mime, 0.95));
+  if (!blob || blob.type !== mime) throw new Error('圖片產生失敗, 請再試一次');
   return blob;
 }
-export function lineupImageFilename(data) {
+export function lineupImageFilename(data, { christmas = false, format = 'jpg' } = {}) {
   const title = data.title
     .replace(/[<>:"/\\|?*\u0000-\u001f\u007f]/g, '_')
     .trim()
     .slice(0, 80);
-  return `${data.date}_${title}_戰場排表.jpg`;
+  return `${data.date}_${title}_戰場排表${christmas ? '_聖誕' : ''}.${format}`;
 }

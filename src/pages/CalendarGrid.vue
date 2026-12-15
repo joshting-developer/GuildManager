@@ -1,8 +1,10 @@
 <script setup>
-import { computed, ref, watch } from 'vue';
+import { computed, inject, ref, watch } from 'vue';
 import { mdiChevronLeft, mdiChevronRight } from '@mdi/js';
 import './calendar.css';
 import { eventTypeLabel } from '../domain/event-types.js';
+const christmas = inject('christmas', null);
+const holidays = { '12-24': '平安夜', '12-25': '聖誕節' };
 const props = defineProps({
   modelValue: { type: Array, default: () => [] },
   selectable: Boolean,
@@ -168,6 +170,9 @@ function goToday() {
                   :aria-current="day.isToday ? 'date' : undefined"
                   >{{ day.day }}</time
                 ><span v-if="day.isToday" class="calendar-today-label">今天</span>
+                <span v-if="christmas && holidays[day.iso.slice(5)]" class="calendar-holiday">
+                  {{ holidays[day.iso.slice(5)] }}
+                </span>
               </div>
               <component
                 v-if="eventsByDate.has(day.iso)"

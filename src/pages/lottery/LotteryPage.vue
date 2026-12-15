@@ -15,6 +15,7 @@ import { LOTTERY_MAX_PLAYERS, LOTTERY_MAX_PRIZES, lotteryRunners } from '../../d
 import { shuffle } from '../../domain/lottery-race.js';
 import { LOTTERY_MODES } from './modes.js';
 
+const christmas = inject('christmas', null);
 const client = createLotteryClient();
 const memberClient = createMemberClient();
 const MODE_STORAGE_KEY = 'guild-lottery-mode';
@@ -173,6 +174,10 @@ async function start() {
   stageNames.value = names;
   leader.value = '';
   live.value = true;
+  if (window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) {
+    showResult(data.draw.winner, data.draw.prize);
+    return;
+  }
   // Let the stage render the drawn runners in full-screen before it starts.
   await new Promise((resolve) => requestAnimationFrame(() => setTimeout(resolve)));
   if (disposed || !stage.value) return;
@@ -186,8 +191,11 @@ function showResult(winner, prize, outcome) {
   result.value = { winner, prize, twist: Boolean(outcome?.ending && outcome.ending !== 'normal') };
   resultOpen.value = true;
   const reduce = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
-  if (reduce) return;
-  const colors = ['#1d4ed8', '#b91c1c', '#047857', '#b45309', '#9932cc', '#00bfff'];
+  if (reduce) {
+    confetti.value = [];
+    return;
+  }
+  const colors = christmas?.value ? ['#fff1ba', '#d6a443', '#f6c75f', '#ecc577'] : ['#1d4ed8', '#b91c1c', '#047857', '#b45309', '#9932cc', '#00bfff'];
   confetti.value = Array.from({ length: 90 }, (_value, index) => ({
     id: `${Date.now()}-${index}`,
     left: `${Math.random() * 100}vw`,
@@ -390,7 +398,7 @@ onUnmounted(() => {
           <span class="mode-emoji" aria-hidden="true">{{ item.emoji }}</span>
           <span class="mode-text">
             <strong>{{ item.title }}</strong>
-            <span>{{ item.description }}</span>
+            <span>{{ christmas && item.key === 'wheel' ? '聖誕老人駕著雪橇，送來一份驚喜' : item.description }}</span>
           </span>
         </button>
       </div>
@@ -415,7 +423,7 @@ onUnmounted(() => {
             :loading="drawing"
             :disabled="!canStart"
             @click="start"
-            >{{ mode.start }}</v-btn
+            >{{ christmas && mode.key === 'wheel' ? '出發送禮' : mode.start }}</v-btn
           >
         </div>
         <p class="commentary" aria-live="off">{{ commentary }}</p>
@@ -455,17 +463,20 @@ onUnmounted(() => {
 
   <v-dialog v-model="resultOpen" persistent max-width="640" aria-labelledby="lottery-result-title">
     <v-card class="result-card">
-      <p id="lottery-result-title" class="result-label">🏆 冠軍</p>
+      <p id="lottery-result-title" class="result-label">{{ christmas ? '✦ 聖誕禮物送達 ✦' : '🏆 冠軍' }}</p>
       <p class="result-name">{{ result?.winner }}</p>
       <p class="result-prize">
         抽中 <strong>{{ result?.prize }}</strong>
       </p>
       <p v-if="result?.twist" class="fair-notice" role="note">
         <span class="fair-badge">⚖️ 公平聲明</span>
+        <template v-if="christmas">抽獎結果已在雪橇出發前由系統決定並保存，轉盤動畫不會改變得獎者。</template>
+        <template v-else>
         我真的沒改程式碼，也沒偷調權重，<br />
         得獎者是系統亂數抽的，每個人機率一模一樣，<br />
         指針會變長、會彎、會斷，那是指針自己的問題，<br />
         跟我無關，有意見請找指針，恭喜中獎的朋友！
+        </template>
       </p>
       <v-btn color="primary" size="large" @click="finish">請大家恭喜他！</v-btn>
     </v-card>

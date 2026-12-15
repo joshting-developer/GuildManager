@@ -8,9 +8,12 @@ function update(key, value) {
 </script>
 
 <template>
-  <section class="lineup-ob" aria-label="指揮設定">
+  <section class="lineup-ob" aria-label="排表工具">
+    <div class="lineup-tools">
     <VSwitch density="compact" color="primary" :model-value="modelValue.enabled === 'on'" label="設定指揮" hide-details
       :disabled="readOnly" @update:model-value="update('enabled', $event ? 'on' : 'off')" />
+      <slot name="actions" />
+    </div>
     <template v-if="modelValue.enabled === 'on'">
       <div class="ob-row">
         <VSwitch density="compact" color="primary" :model-value="modelValue.attackMode === 'double'" label="進攻雙指揮" hide-details
@@ -33,6 +36,9 @@ function update(key, value) {
 </template>
 
 <style scoped>
+.lineup-tools { display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:8px }
+.lineup-tools > .v-switch { flex:0 0 auto }
+
 .lineup-ob { margin-block: 16px; padding: 16px 20px; border: 1px solid var(--color-border); border-radius: 16px; background: var(--color-surface); }
 .ob-row { display: grid; grid-template-columns: 180px repeat(2, minmax(0, 1fr)); gap: 16px; align-items: center; margin-top: 16px; }
 @media (max-width: 768px) { .ob-row { grid-template-columns: minmax(0, 1fr); } }

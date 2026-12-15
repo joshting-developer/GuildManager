@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="360" height="42" viewBox="0 0 360 42">
+<defs>
+ <radialGradient id="glow"><stop stop-color="#fffbe1"/><stop offset=".26" stop-color="#ffda82"/><stop offset="1" stop-color="#ffc65a" stop-opacity="0"/></radialGradient>
+ <g id="bulb"><circle r="13" fill="url(#glow)"/><circle r="3" fill="#fff6c7"/></g>
+ <g id="sprig" fill="none" stroke-linecap="round">
+ <path stroke="#183e32" stroke-width="5" d="M0 0L40 2"/>
+ <path stroke="#286046" stroke-width="3" d="M0 0l12 -8M3 0l13 9M9 1l14 -10M11 1l13 11M18 1l13 -8M20 1l13 10M26 1l17 -7M28 1l16 7"/>
+ <path stroke="#669770" stroke-width="1.6" d="M4 0l14 -5M10 0l13 6M21 1l15 -4M28 2l12 3"/>
+ </g>
+</defs>
+<path d="M0 0Q90 34 180 0Q270 34 360 0" fill="none" stroke="#123a30" stroke-width="14"/>
+<use href="#sprig" transform="translate(-40 8) rotate(-14)"/><use href="#sprig" transform="translate(-20 3) rotate(-9)"/><use href="#sprig" transform="translate(0 2) rotate(0)"/><use href="#sprig" transform="translate(20 3) rotate(9)"/><use href="#sprig" transform="translate(40 8) rotate(14)"/><use href="#sprig" transform="translate(60 13) rotate(12)"/><use href="#sprig" transform="translate(80 16) rotate(5)"/><use href="#sprig" transform="translate(100 16) rotate(-5)"/><use href="#sprig" transform="translate(120 13) rotate(-12)"/><use href="#sprig" transform="translate(140 8) rotate(-14)"/><use href="#sprig" transform="translate(160 3) rotate(-9)"/><use href="#sprig" transform="translate(180 2) rotate(0)"/><use href="#sprig" transform="translate(200 3) rotate(9)"/><use href="#sprig" transform="translate(220 8) rotate(14)"/><use href="#sprig" transform="translate(240 13) rotate(12)"/><use href="#sprig" transform="translate(260 16) rotate(5)"/><use href="#sprig" transform="translate(280 16) rotate(-5)"/><use href="#sprig" transform="translate(300 13) rotate(-12)"/><use href="#sprig" transform="translate(320 8) rotate(-14)"/><use href="#sprig" transform="translate(340 3) rotate(-9)"/>
+<path d="M0 6Q90 51 180 6Q270 51 360 6" stroke="#d3ad62" fill="none"/>
+<use href="#bulb" x="15" y="12"/><use href="#bulb" x="45" y="22"/><use href="#bulb" x="75" y="27"/><use href="#bulb" x="105" y="27"/><use href="#bulb" x="135" y="22"/><use href="#bulb" x="165" y="12"/><use href="#bulb" x="195" y="12"/><use href="#bulb" x="225" y="22"/><use href="#bulb" x="255" y="27"/><use href="#bulb" x="285" y="27"/><use href="#bulb" x="315" y="22"/><use href="#bulb" x="345" y="12"/>
+<g transform="translate(180 9)" fill="#a33332" stroke="#e7b96a">
+<path d="M0 0L-12 23l9 -4L0 7l6 15 7 1Z"/><path d="M0 0Q-22 -16 -17 6Q-15 14 0 2Q18 14 18 4Q21 -15 0 0"/><circle r="4" fill="#efd18d"/></g></svg>
