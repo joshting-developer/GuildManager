@@ -226,8 +226,7 @@ function measureGroup(context, group) {
   };
 }
 
-export const lineupJpeg = data => renderLineup(data);
-export async function renderLineup(data, { christmas = false, format = 'jpg' } = {}) {
+export async function lineupJpeg(data, { christmas = false } = {}) {
   const garland = christmas ? new Image() : null;
   if (garland) {
     garland.src = new URL('../garland.svg', import.meta.url).href;
@@ -338,15 +337,19 @@ export async function renderLineup(data, { christmas = false, format = 'jpg' } =
     });
     y += group.height + GAP;
   }
-  const mime = format === 'png' ? 'image/png' : 'image/jpeg';
-  const blob = await new Promise((resolve) => canvas.toBlob(resolve, mime, 0.95));
-  if (!blob || blob.type !== mime) throw new Error('圖片產生失敗, 請再試一次');
-  return blob;
+  try {
+    const blob = await new Promise(resolve => canvas.toBlob(resolve, 'image/jpeg', 0.95));
+    if (blob?.type !== 'image/jpeg') throw new Error('圖片產生失敗, 請再試一次');
+    return blob;
+  } finally {
+    canvas.width = 0;
+    canvas.height = 0;
+  }
 }
-export function lineupImageFilename(data, { christmas = false, format = 'jpg' } = {}) {
+export function lineupImageFilename(data, { christmas = false } = {}) {
   const title = data.title
     .replace(/[<>:"/\\|?*\u0000-\u001f\u007f]/g, '_')
     .trim()
     .slice(0, 80);
-  return `${data.date}_${title}_戰場排表${christmas ? '_聖誕' : ''}.${format}`;
+  return `${data.date}_${title}_戰場排表${christmas ? '_聖誕' : ''}.jpg`;
 }

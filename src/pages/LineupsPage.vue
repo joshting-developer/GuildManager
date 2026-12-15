@@ -31,7 +31,7 @@ import {
 } from '../domain/lineups.js';
 import { eventTypeLabel, eventDisplayTitle } from '../domain/event-types.js';
 import { lineupPeople, lineupSourceMembers } from '../domain/lineup-sources.js';
-import { lineupImageData, renderLineup, lineupImageFilename } from '../domain/lineup-image.js';
+import { lineupImageData, lineupJpeg, lineupImageFilename } from '../domain/lineup-image.js';
 import { battleEventLabel, orderBattleEvents } from '../domain/battle-events.js';
 import LineupBoard from './LineupBoard.vue';
 import DutyList from './DutyList.vue';
@@ -977,7 +977,6 @@ onMounted(() => {
   window.addEventListener('beforeunload', beforeUnload);
 });
 const christmas = inject('christmas', null);
-const exportFormat = ref('png');
 const exportStyle = ref('auto');
 async function downloadLineupImage() {
   if (
@@ -1004,12 +1003,11 @@ async function downloadLineupImage() {
   error.value = '';
   try {
     const options = {
-      format: exportFormat.value,
       christmas: exportStyle.value === 'auto'
         ? Boolean(christmas?.value)
         : exportStyle.value === 'christmas',
     };
-    const blob = await renderLineup(data, options);
+    const blob = await lineupJpeg(data, options);
     if (disposed) return;
     const url = URL.createObjectURL(blob);
     const link = document.createElement('a');
@@ -1058,14 +1056,14 @@ onUnmounted(() => {
         >
       </div>
       <div class="lineup-actions">
-        <LineupExportOptions v-model:style-choice="exportStyle" v-model:format="exportFormat" :exporting="exporting" />
+        <LineupExportOptions v-model:style-choice="exportStyle" :exporting="exporting" />
         <v-btn
           variant="outlined"
           :prepend-icon="mdiDownload"
           :loading="exporting"
           :disabled="loading || lineupLoading || busy || catalogBusy"
           @click="downloadLineupImage"
-          >{{ exporting ? '產生中…' : `下載 ${exportFormat.toUpperCase()}` }}</v-btn
+          >{{ exporting ? '產生中…' : '下載 JPG' }}</v-btn
         >
         <v-btn variant="outlined" :disabled="busy || catalogBusy" @click="openDialog('template')"
           >另存範本</v-btn
@@ -1201,7 +1199,7 @@ onUnmounted(() => {
       <LineupObEditor v-model="ob" :read-only="readOnly">
         <template v-if="!focusMode" #actions>
           <div class="lineup-heading-actions">
-            <LineupExportOptions v-if="currentEvent" v-model:style-choice="exportStyle" v-model:format="exportFormat" :exporting="exporting" />
+            <LineupExportOptions v-if="currentEvent" v-model:style-choice="exportStyle" :exporting="exporting" />
             <v-btn
               v-if="currentEvent"
               variant="outlined"
@@ -1209,7 +1207,7 @@ onUnmounted(() => {
               :loading="exporting"
               :disabled="loading || lineupLoading || busy || catalogBusy"
               @click="downloadLineupImage"
-              >{{ exporting ? '產生中…' : `下載 ${exportFormat.toUpperCase()}` }}</v-btn
+              >{{ exporting ? '產生中…' : '下載 JPG' }}</v-btn
             >
             <v-btn
               v-if="currentEvent"

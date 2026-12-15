@@ -13,11 +13,10 @@ test('Taipei Christmas starts at Dec 1 midnight and ends before Dec 28 each year
   }
 });
 
-test('PNG themes have separate filenames and the plain JPEG name remains compatible', () => {
+test('JPG themes have separate filenames and the plain JPEG name remains compatible', () => {
   const data = { date: '2026-12-25', title: '幫戰' };
   assert.equal(lineupImageFilename(data), '2026-12-25_幫戰_戰場排表.jpg');
-  assert.equal(lineupImageFilename(data, { format: 'png' }), '2026-12-25_幫戰_戰場排表.png');
-  assert.equal(lineupImageFilename(data, { format: 'png', christmas: true }), '2026-12-25_幫戰_戰場排表_聖誕.png');
+  assert.equal(lineupImageFilename(data, { christmas: true }), '2026-12-25_幫戰_戰場排表_聖誕.jpg');
 });
 
 import { selectWinterShow, winterShows } from '../src/domain/winter-show.js';

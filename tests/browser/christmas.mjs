@@ -89,21 +89,21 @@ try {
     await visit(name);
     if (['events', 'members', 'lineups', 'magament'].includes(name)) await shot('page-' + name);
   }
-  const download = async (style, format) => {
+  const download = async (style) => {
     await page.getByLabel('排表圖片佈景').selectOption(style);
-    await page.getByLabel('排表圖片格式').selectOption(format);
+    assert.equal(await page.getByLabel('排表圖片格式').count(), 0);
     const done = page.waitForEvent('download');
     await page.locator('.lineup-heading-actions button').first().click();
     const file = await done;
     assert.equal(await file.failure(), null);
     assert.equal(file.suggestedFilename().includes('聖誕'), style !== 'normal');
-    assert.ok(file.suggestedFilename().endsWith('.' + format));
-    await file.saveAs(path.join(output, `download-${style}.${format}`));
+    assert.ok(file.suggestedFilename().endsWith('.jpg'));
+    await file.saveAs(path.join(output, `download-${style}.jpg`));
     console.log('PASS browser download', file.suggestedFilename());
   };
-  await download('auto', 'png');
-  await download('normal', 'png');
-  await download('christmas', 'jpg');
+  await download('auto');
+  await download('normal');
+  await download('christmas');
   await visit('lottery');
   await shot('page-lottery');
   for (const [mode, reduced] of [['轉盤', false], ['轉盤', true], ['賽馬', true]]) {
