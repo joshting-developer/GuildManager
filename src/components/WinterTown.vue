@@ -27,6 +27,17 @@ function light(index) {
   background:url('../winter/town.png') center bottom / 100% 100% no-repeat;
   image-rendering:pixelated; margin-top:8px;
 }
+.winter-town::before {
+  content:''; position:absolute; inset:0; pointer-events:none;
+  background:url('../winter/pine-snow.svg') center / 100% 100% no-repeat;
+}
+@media(prefers-reduced-motion:no-preference) {
+  .winter-town::before {animation: frost 16s steps(16) both}
+}
+@keyframes frost {
+  from {opacity:0}
+  to {opacity:1}
+}
 button {appearance:none; background:transparent; border:0; padding:0;
   position:absolute; bottom:7%; transform:translateX(-50%); width:44px; height:max(44px,44%);
   display:flex; align-items:end; justify-content:center; cursor:pointer; touch-action:manipulation;

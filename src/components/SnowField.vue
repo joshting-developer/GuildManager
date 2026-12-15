@@ -53,7 +53,7 @@ const flakes = Array.from({ length: count }, (_value, index) => {
 }
 @keyframes snow-fall {
   0% {
-    top: -5vh;
+    translate: 0 0;
     opacity: 0;
   }
   6% {
@@ -63,7 +63,7 @@ const flakes = Array.from({ length: count }, (_value, index) => {
     opacity: calc(var(--flake-opacity) * 0.85);
   }
   100% {
-    top: 105vh;
+    translate: 0 110vh;
     opacity: 0;
   }
 }
