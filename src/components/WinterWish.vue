@@ -11,7 +11,7 @@ function finish() {
 </script>
 
 <template>
-  <dialog ref="sky" aria-label="劍映梨花聖誕祝福" @click="finish" @cancel.prevent="finish"
+  <dialog ref="sky" aria-label="劍映梨花♛聖誕祝福" @click="finish" @cancel.prevent="finish"
     @animationend.self="finish">
     <div class="stars" aria-hidden="true"></div>
     <div class="meteor early" aria-hidden="true"></div>
@@ -19,7 +19,7 @@ function finish() {
     <div class="meteor late" aria-hidden="true"></div>
     <div class="moon" aria-hidden="true"></div>
     <img class="flight" src="../winter/sleigh.png" alt="聖誕老人駕著麋鹿雪橇飛過夜空" />
-    <div class="wish"><p>劍映梨花全體管理</p><strong>祝大家聖誕快樂</strong></div>
+    <div class="wish"><p>劍映梨花♛全體管理</p><strong>祝大家聖誕快樂</strong></div>
     <div class="valley" aria-hidden="true"></div>
     <button type="button" aria-label="關閉聖誕祝福" autofocus>×</button>
   </dialog>
@@ -34,7 +34,7 @@ dialog {
   animation:night 15s linear both;
 }
 dialog::backdrop {background:#071326bb}
-:global(html:has(dialog[aria-label="劍映梨花聖誕祝福"][open])) {overflow:hidden}
+:global(html:has(dialog[aria-label="劍映梨花♛聖誕祝福"][open])) {overflow:hidden}
 dialog > * {position:absolute}
 .stars {
   inset:0; opacity:.75;
