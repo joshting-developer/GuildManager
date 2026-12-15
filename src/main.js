@@ -26,6 +26,7 @@ import { zhHant } from 'vuetify/locale';
 import 'vuetify/styles/core';
 import 'vuetify/styles/utilities';
 import './styles.css';
+import './christmas.css';
 import DataLoading from './components/DataLoading.vue';
 import PageLoadError from './components/PageLoadError.vue';
 

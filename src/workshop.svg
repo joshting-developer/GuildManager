@@ -1,0 +1,26 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="270" height="110" viewBox="0 0 270 110">
+<defs>
+<g id="gift">
+<rect x="0" y="0" width="50" height="47" rx="3" fill="currentColor"/>
+<path d="M25 0V47M-1 11H51" stroke="#f6ce7f" stroke-width="7"/>
+<path d="M25 0Q-2-8 10-15T25 0Q40-24 45-14T25 0" stroke="#e7ae56" fill="none" stroke-width="5"/>
+</g>
+</defs>
+<use href="#gift" x="12" y="63" color="#3b866f"/>
+<use href="#gift" x="59" y="88" color="#bd523d" transform="scale(.76)"/>
+<path d="M120 61V110" stroke="#7a503b" stroke-width="10"/>
+<path d="M74 71V39Q74 15 97 15H153Q177 15 177 39V71Z" fill="#a63b34"/>
+<path d="M73 71V39Q96-6 116 39V71Z" fill="#d5523b"/>
+<rect x="81" y="41" width="27" height="6" fill="#342e2c"/>
+<path d="M143 47V7H171V23H143" stroke="#f9cc72" stroke-width="6" fill="#e6ac46"/>
+<path d="M72 34Q72 16 97 15H153Q175 16 178 33" fill="none" stroke="#f6f6ed" stroke-width="7"/>
+<circle cx="209" cy="60" r="20" fill="#f3c48c"/>
+<path d="M185 52L223 5L232 54Z" fill="#247152"/>
+<circle cx="224" cy="8" r="7" fill="#f5c463"/>
+<path d="M188 109L191 78L225 77L230 109" fill="#248265"/>
+<path d="M187 80L232 90M187 53H232" stroke="#b7433c" stroke-width="8"/>
+<circle cx="200" cy="61" r="2.7"/>
+<circle cx="216" cy="61" r="2.7"/>
+<path d="M202 70Q209 77 215 70" fill="none" stroke="#603321" stroke-width="2"/>
+<use href="#gift" x="231" y="102" color="#a53737" transform="translate(67 30) scale(.7)"/>
+</svg>

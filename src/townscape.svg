@@ -1,0 +1,31 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="740" height="100" viewBox="0 0 740 100">
+<defs>
+<g id="tree">
+<path fill="#2b655a" d="M0 0L-12 24H-6L-21 44H-12L-27 68H27L12 44H21L6 24H12Z"/>
+<path fill="#e3f2ed" d="M0 0L-12 24L0 17L12 24M-7 25L-20 43L0 37L16 43L7 27L0 33Z"/>
+</g>
+<g id="house">
+<path fill="#86614c" d="M0 45V8L24-9L49 7V45Z"/>
+<path d="M-6 14L24-12L55 14" fill="none" stroke="#f5f4e8" stroke-width="7"/>
+<path fill="#ffdb77" d="M8 16H18V27H8ZM30 16H40V27H30Z"/>
+</g>
+</defs>
+<path d="M0 78 Q150 49 370 72T740 78V100H0" fill="#a4bfb5"/>
+<use href="#tree" transform="translate(14 16) scale(0.9)"/>
+<use href="#house" transform="translate(60 48) scale(0.78)"/>
+<use href="#tree" transform="translate(106 40) scale(0.72)"/>
+<use href="#tree" transform="translate(152 16) scale(0.9)"/>
+<use href="#tree" transform="translate(198 28) scale(0.81)"/>
+<use href="#house" transform="translate(244 48) scale(0.78)"/>
+<use href="#tree" transform="translate(290 16) scale(0.9)"/>
+<use href="#tree" transform="translate(336 28) scale(0.81)"/>
+<use href="#tree" transform="translate(382 40) scale(0.72)"/>
+<use href="#house" transform="translate(428 48) scale(0.78)"/>
+<use href="#tree" transform="translate(474 28) scale(0.81)"/>
+<use href="#tree" transform="translate(520 40) scale(0.72)"/>
+<use href="#tree" transform="translate(566 16) scale(0.9)"/>
+<use href="#house" transform="translate(612 48) scale(0.78)"/>
+<use href="#tree" transform="translate(658 40) scale(0.72)"/>
+<use href="#tree" transform="translate(704 16) scale(0.9)"/>
+<path d="M0 77Q190 99 340 80T740 77V100H0" fill="#e9f5f2"/>
+</svg>

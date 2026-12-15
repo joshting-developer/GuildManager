@@ -1,4 +1,5 @@
 <script setup>
+import LineupExportOptions from '../components/LineupExportOptions.vue';
 import LineupObEditor from './LineupObEditor.vue';
 import { emptyLineupOb } from '../domain/lineup-ob.js';
 import DataLoading from '../components/DataLoading.vue';
@@ -975,6 +976,8 @@ onMounted(() => {
   load();
   window.addEventListener('beforeunload', beforeUnload);
 });
+const christmas = inject('christmas', null);
+const exportStyle = ref('auto');
 async function downloadLineupImage() {
   if (
     !displayedEvent.value ||
@@ -999,17 +1002,22 @@ async function downloadLineupImage() {
   exporting.value = true;
   error.value = '';
   try {
-    const blob = await lineupJpeg(data);
+    const options = {
+      christmas: exportStyle.value === 'auto'
+        ? Boolean(christmas?.value)
+        : exportStyle.value === 'christmas',
+    };
+    const blob = await lineupJpeg(data, options);
     if (disposed) return;
     const url = URL.createObjectURL(blob);
     const link = document.createElement('a');
     link.href = url;
-    link.download = lineupImageFilename(data);
+    link.download = lineupImageFilename(data, options);
     document.body.appendChild(link);
     link.click();
     link.remove();
     setTimeout(() => URL.revokeObjectURL(url), 10000);
-    notice.value = '已下載 JPG, 內容為目前排表。';
+    notice.value = `已下載 ${options.format.toUpperCase()}, 內容為目前排表。`;
   } catch (cause) {
     if (!disposed) error.value = `排表圖片下載失敗: ${cause.message}。請再試一次`;
   } finally {
@@ -1038,32 +1046,6 @@ onUnmounted(() => {
         <h1 id="lineups-title">戰場排表<span class="heading-dot">.</span></h1>
         <p class="page-subtitle">直接編輯並儲存出戰名單，想保留的配置可另存範本。</p>
       </div>
-      <div class="lineup-heading-actions">
-        <v-btn
-          v-if="currentEvent"
-          variant="outlined"
-          :prepend-icon="mdiDownload"
-          :loading="exporting"
-          :disabled="loading || lineupLoading || busy || catalogBusy"
-          @click="downloadLineupImage"
-          >{{ exporting ? '產生中…' : '下載 JPG' }}</v-btn
-        >
-        <v-btn
-          v-if="currentEvent"
-          variant="outlined"
-          :prepend-icon="mdiFullscreen"
-          :disabled="loading || lineupLoading"
-          @click="setFocusMode(true)"
-          >專注排表</v-btn
-        >
-        <v-btn
-          variant="outlined"
-          :prepend-icon="mdiRefresh"
-          :disabled="loading || busy || catalogBusy || lineupLoading"
-          @click="load"
-          >重新載入</v-btn
-        >
-      </div>
     </section>
     <div v-if="focusMode" class="lineup-focus-bar">
       <div class="lineup-focus-caption">
@@ -1074,6 +1056,7 @@ onUnmounted(() => {
         >
       </div>
       <div class="lineup-actions">
+        <LineupExportOptions v-model:style-choice="exportStyle" :exporting="exporting" />
         <v-btn
           variant="outlined"
           :prepend-icon="mdiDownload"
@@ -1116,6 +1099,7 @@ onUnmounted(() => {
     <v-card v-else-if="!events.length && !error" class="lineup-empty"
       ><v-icon :icon="mdiSwordCross" size="32" />
       <h2>尚無戰鬥場次</h2>
+      <v-btn variant="text" :prepend-icon="mdiRefresh" @click="load">重新載入</v-btn>
       <p>先到「活動安排」建立約戰、幫戰或龍虎戰，再回來安排成員。</p></v-card
     >
     <DutyList
@@ -1212,7 +1196,37 @@ onUnmounted(() => {
           </div>
         </div>
       </v-card>
-      <LineupObEditor v-model="ob" :read-only="readOnly" />
+      <LineupObEditor v-model="ob" :read-only="readOnly">
+        <template v-if="!focusMode" #actions>
+          <div class="lineup-heading-actions">
+            <LineupExportOptions v-if="currentEvent" v-model:style-choice="exportStyle" :exporting="exporting" />
+            <v-btn
+              v-if="currentEvent"
+              variant="outlined"
+              :prepend-icon="mdiDownload"
+              :loading="exporting"
+              :disabled="loading || lineupLoading || busy || catalogBusy"
+              @click="downloadLineupImage"
+              >{{ exporting ? '產生中…' : '下載 JPG' }}</v-btn
+            >
+            <v-btn
+              v-if="currentEvent"
+              variant="outlined"
+              :prepend-icon="mdiFullscreen"
+              :disabled="loading || lineupLoading"
+              @click="setFocusMode(true)"
+              >專注排表</v-btn
+            >
+            <v-btn
+              variant="outlined"
+              :prepend-icon="mdiRefresh"
+              :disabled="loading || busy || catalogBusy || lineupLoading"
+              @click="load"
+              >重新載入</v-btn
+            >
+          </div>
+        </template>
+      </LineupObEditor>
       <v-alert v-if="archived" type="info" variant="tonal" class="lineup-alert"
         >原場次已刪除或改為一般活動，最後儲存的排表僅供查看與另存範本。</v-alert
       >

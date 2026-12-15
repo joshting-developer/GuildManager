@@ -1,0 +1,221 @@
+[data-christmas] {
+  --winter-sky: #e6f3ee;
+  --winter-horizon: #94b6ac;
+  --winter-gold: #b1873e;
+}
+[data-christmas][data-theme='sepia'] {
+  --winter-sky: #f8efd9;
+  --winter-horizon: #cbb387;
+}
+[data-christmas][data-theme='dark'] {
+  --winter-sky: #142a39;
+  --winter-horizon: #284b5a;
+  --winter-gold: #ebc779;
+}
+[data-christmas] :is(.page-heading:has(#calendar-home-title), .page-heading:not(:has(#calendar-home-title)) h1, .attendance-page-heading h1, .professions-heading h1, #inner-power-title) {
+  background: url('./garland.svg') center top / 360px 42px repeat-x,
+    url('./village.svg') right bottom / auto 100% no-repeat,
+    linear-gradient(105deg,var(--winter-sky) 42%,var(--winter-horizon));
+  padding: 41px 26px 16px;
+  border-radius: 14px;
+  border-bottom: 2px solid var(--winter-gold);
+  margin-bottom: 18px;
+}
+[data-christmas] .page-heading:has(#calendar-home-title) {position:relative;overflow:hidden}
+[data-christmas] .page-heading :is(h1,.page-subtitle,.eyebrow) {margin-block: 0; color: var(--color-text)}
+[data-christmas] .page-heading .heading-dot {color:var(--winter-gold)}
+[data-christmas] .calendar-toolbar h3 {
+  color:var(--color-text);
+  background:none;
+  border-bottom:1px solid var(--winter-gold);
+  padding-bottom:3px;
+}
+[data-christmas] .calendar-holiday {
+  font-size:12px;
+  color:var(--color-text);
+  pointer-events:none;
+  white-space:nowrap;
+}
+[data-christmas] .calendar-holiday::before {content:'✦ ';color:var(--winter-gold)}
+@media(max-width:1100px){
+  [data-christmas] .calendar-holiday {font-size:0;margin-left:-5px}
+  [data-christmas] .calendar-holiday::before {font-size:10px}
+}
+[data-christmas] .v-card.lottery-card.lottery-stage, [data-christmas] .v-card.result-card {
+  background: url('./garland.svg') center top / 320px 37px repeat-x,
+    radial-gradient(ellipse at 50% 35%,#285644,#102e2d 72%);
+  color:#fff5da;
+  border:2px solid #c7a45c;
+  padding-top:44px;
+}
+[data-christmas] .lottery-stage :is(.lottery-muted,.now-prize strong,.now-leader),
+[data-christmas] .result-card :is(.result-label,.result-name,.result-prize) {color:#ffe1a0}
+[data-christmas] .lottery-stage .mode-card {background:#173832;color:#fff4dd;border-color:#638879}
+[data-christmas] .lottery-stage .mode-card span {color:inherit}
+[data-christmas] .lottery-stage .mode-active {border-color:#f4d187;background:#33604c}
+[data-christmas] .lottery-stage .wheel-pointer {stroke:#ffd472;filter:drop-shadow(0 2px 3px #5c3614)}
+[data-christmas] :is(.stage-head,.result-card) .v-btn.bg-primary,
+[data-christmas] .lottery-live .commentary {background:#f3d28c!important;color:#15342d!important}
+[data-christmas] .lottery-stage .wheel-wrap {
+  border-bottom:1px solid #dbb46a;
+}
+@media (max-width: 960px) {
+  [data-christmas] :is(.page-heading:has(#calendar-home-title), .page-heading:not(:has(#calendar-home-title)) h1, .attendance-page-heading h1, .professions-heading h1, #inner-power-title) {
+    background-size:230px 27px, auto 65px, cover;
+    background-position:center top,right -24px top 25px,center;
+    padding:28px 12px 10px;
+    gap:8px;
+  }
+  [data-christmas] .page-heading .page-subtitle {margin-top:10px;background:var(--winter-sky);border-radius:5px}
+  [data-christmas] .v-card.lottery-card.lottery-stage {background-size:220px 26px, cover;padding-top:30px}
+}
+
+[data-christmas] .lottery-live .wheel-svg {max-height:max(220px, calc(100dvh - 225px))}
+[data-christmas] .lottery-live .stage-top {color:#fff5da}
+[data-christmas] .lottery-stage .wheel-live {padding-bottom:10px}
+.lineups-page .export-options {
+  display:flex;
+  align-items:center;
+  gap:6px;
+  flex-wrap:wrap;
+}
+.lineups-page .export-options select {
+  appearance:auto;
+  border:1px solid var(--color-border);
+  border-radius:6px;
+  padding:5px;
+  min-height:36px;
+  background:var(--color-surface);
+  color:var(--color-text);
+  cursor:pointer;
+}
+@media(max-width:600px){
+  [data-christmas] .page-heading h1 {font-size:clamp(23px,7vw,32px)}
+  [data-christmas] :is(.page-heading:has(#calendar-home-title), .page-heading:not(:has(#calendar-home-title)) h1, .attendance-page-heading h1, .professions-heading h1, #inner-power-title) {
+    background-size:230px 27px, 58% auto, cover;
+    background-position:center top, right top 25px, center;
+  }
+  [data-christmas] .page-heading .eyebrow {font-size:10px;letter-spacing:1px}
+  [data-christmas] .page-heading .page-subtitle {margin-top:6px}
+  [data-christmas] .snow-field {display:none}
+}
+
+/* On work pages the illustration belongs to the title alone.
+   Native page actions stay in DOM order below it, outside the scene. */
+[data-christmas] :is(.site-header, .page-footer) {border-color:var(--winter-gold)}
+[data-christmas] :is(.page-heading:not(:has(#calendar-home-title)), .attendance-page-heading, .professions-heading) {
+  display:flex;
+  flex-flow:row wrap;
+  gap:12px 16px;
+  align-items:center;
+  justify-content:flex-end;
+  margin-bottom:16px;
+}
+[data-christmas] .page-heading:not(:has(#calendar-home-title)) > div:first-child {display:contents}
+[data-christmas] .page-heading:not(:has(#calendar-home-title)) .eyebrow {display:none}
+[data-christmas] .page-heading:not(:has(#calendar-home-title)) .page-subtitle {
+  margin:0 auto 0 0;
+  color:var(--color-text-muted);
+  background:transparent;
+}
+[data-christmas] :is(.page-heading:not(:has(#calendar-home-title)) h1, .attendance-page-heading h1, .professions-heading h1, #inner-power-title) {
+  flex:0 0 100%;
+  min-width:0;
+  margin:0;
+  background-size:270px 32px, auto 100%, cover;
+  padding:36px 30% 14px 22px;
+  font-size:30px;
+  overflow-wrap:anywhere;
+}
+[data-christmas] .today :is(.today-icon,.today-caption) {display:none}
+[data-christmas] .today p {margin:0;color:var(--color-text)}
+@media(max-width:960px){
+  [data-christmas] :is(.page-heading:not(:has(#calendar-home-title)) h1, .attendance-page-heading h1, .professions-heading h1, #inner-power-title){
+    background-size:230px 27px, auto 72px, cover;
+    padding:29px 36% 12px 14px;
+    font-size:clamp(22px,6vw,28px);
+  }
+}
+@media(max-width:600px){
+  [data-christmas] :is(.page-heading:not(:has(#calendar-home-title)) h1, .attendance-page-heading h1, .professions-heading h1, #inner-power-title) {
+    background-size:230px 27px, 60% auto, cover;
+    background-position:center top,right bottom,center;
+  }
+}
+@media(prefers-reduced-motion:reduce){
+  [data-christmas] .snow-field {display:none}
+}
+
+[data-christmas] .confetti-layer .confetti {
+  width:15px;
+  height:15px;
+  clip-path:polygon(50% 0,61% 37%,100% 50%,61% 63%,50% 100%,39% 63%,0 50%,39% 37%);
+}
+[data-christmas] .lottery-stage .wheel-svg {
+  filter:drop-shadow(0 9px 8px #00191870);
+}
+[data-christmas] .lottery-live .wheel-wrap {overflow:clip}
+[data-christmas] .lottery-live .wheel-zoom {transform:scale(1.015)}
+[data-christmas] .lottery-stage .wheel-wrap {
+  background:
+    radial-gradient(circle at 30% 25%,#ffda895c 0 1px,transparent 2px) 0 0/97px 89px,
+    radial-gradient(circle at 70% 60%,#fff8c38c 0 1px,transparent 2px) 0 0/141px 122px,
+    linear-gradient(106deg,#651e26,#9b3540 4%,#4e1a20 8%,transparent 8.1%),
+    linear-gradient(-106deg,#651e26,#9b3540 4%,#4e1a20 8%,transparent 8.1%),
+    radial-gradient(ellipse,#2a664f,#0c2e2b 75%);
+}
+[data-christmas] .lottery-stage .slice-landed path {stroke:#ffcf74}
+[data-christmas] .lottery-stage .wheel-live .lamp {animation-duration:.6s}
+@media(max-width:600px){
+  [data-christmas] .lottery-stage .wheel-wrap {background:transparent}
+}
+
+/* Home decorations */
+.winter-home :is(.brand, .calendar-panel, .page-footer) {
+  position: relative;
+}
+.winter-home .brand::after,
+.winter-home .calendar-panel::before,
+.winter-home #events-title::after {
+  content: '';
+  display: block;
+  pointer-events: none;
+}
+.winter-home .brand::after {
+  position: absolute;
+  top: -11px;
+  left: -12px;
+  width: 33px;
+  height: 28px;
+  background: url('./hat.svg') center / contain no-repeat;
+  transform: rotate(-23deg);
+}
+.winter-home .calendar-panel {
+  border: 1px solid var(--winter-gold);
+  overflow: hidden;
+}
+.winter-home .calendar-panel::before {
+  position: absolute;
+  inset: 0 0 auto;
+  height: 4px;
+  background: repeating-linear-gradient(125deg,#2b6752 0 12px,#ffefd4 12px 21px,#b94735 21px 27px,#ffefd4 27px 36px);
+}
+.winter-home .calendar-heading { margin-bottom: 8px; }
+.winter-home #events-title {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.winter-home #events-title::after {
+  width: 42px;
+  height: 26px;
+  background: url('./holly.svg') center / contain no-repeat;
+}
+[data-christmas] .winter-home .page-heading:has(#calendar-home-title) {
+  background-image: url('./garland.svg'), none, linear-gradient(105deg,var(--winter-sky) 42%,var(--winter-horizon));
+}
+.winter-home .page-footer { margin-top: 14px; }
+@media (max-width: 600px) {
+  .winter-home .brand::after { top: -4px; left: -7px; width: 23px; height: 20px; }
+  .winter-home #events-title::after { width: 30px; height: 20px; }
+}

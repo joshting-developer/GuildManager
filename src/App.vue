@@ -1,4 +1,5 @@
 <script setup>
+import { christmasSeason, readDecorations } from './season.js';
 import { ref, computed, onMounted, onUnmounted, nextTick, provide, watch, defineAsyncComponent } from 'vue';
 import { useTheme } from 'vuetify';
 import {
@@ -66,6 +67,34 @@ const LotteryPage = lazyPage(() => import('./pages/lottery/LotteryPage.vue'));
 const InnerPowerPage = lazyPage(() => import('./pages/InnerPowerPage.vue'));
 const ReleaseNotesPage = lazyPage(() => import('./pages/ReleaseNotesPage.vue'));
 import releaseNotes from './content/release-notes.json';
+
+const decorations = ref(readDecorations());
+const inSeason = ref(christmasSeason());
+const christmas = computed(() => decorations.value && inSeason.value);
+provide('christmas', christmas);
+watch(christmas, active => {
+  document.documentElement.toggleAttribute('data-christmas', active);
+}, { immediate: true });
+function toggleDecorations() {
+  decorations.value = !decorations.value;
+  try { localStorage.setItem('guild-christmas', decorations.value ? 'on' : 'off'); } catch {}
+}
+let seasonTimer;
+function refreshSeason() {
+  clearTimeout(seasonTimer);
+  const now = Date.now();
+  inSeason.value = christmasSeason(now);
+  seasonTimer = setTimeout(refreshSeason, 86400000 - (now + 28800000) % 86400000);
+}
+onMounted(() => {
+  refreshSeason();
+  document.addEventListener('visibilitychange', refreshSeason);
+});
+onUnmounted(() => {
+  clearTimeout(seasonTimer);
+  document.removeEventListener('visibilitychange', refreshSeason);
+  document.documentElement.removeAttribute('data-christmas');
+});
 
 const vuetifyTheme = useTheme();
 const colorTheme = ref(readTheme());
@@ -228,7 +257,7 @@ const detailId = ref(currentDetailId());
 const view = ref(currentView());
 // Same pages game hid its petals on: dense editors and the full-screen race.
 // Moving snow stays on the home calendar only; work pages keep still for the eyes.
-const showSnow = computed(() => view.value === 'home');
+const showSnow = computed(() => christmas.value && view.value === 'home');
 function returnHome() {
   view.value = 'home';
   lineupFocus.value = false;
@@ -426,7 +455,7 @@ function skipToMain() {
 </script>
 
 <template>
-  <v-app :class="{ 'lineup-route': view === 'lineups' && user }">
+  <v-app :class="{ 'winter-home': christmas && view === 'home', 'lineup-route': view === 'lineups' && user }">
     <SnowField v-if="showSnow" />
     <a class="skip-link" href="#main" @click.prevent="skipToMain">跳至主要內容</a>
     <header v-show="!lineupFocus" class="site-header">
@@ -497,6 +526,9 @@ function skipToMain() {
                 :append-icon="colorTheme === name ? mdiCheck : undefined"
                 @click="chooseTheme(name)"
               />
+              <v-list-item title="聖誕佈景" role="switch" :aria-checked="decorations"
+                :subtitle="(decorations ? '開啟' : '關閉') + ' · 台灣時間 12/1–12/27'"
+                :append-icon="decorations ? mdiCheck : undefined" @click="toggleDecorations" />
               <p class="display-menu-heading">字級</p>
               <v-list-item
                 v-for="(scale, name) in FONT_SCALES"

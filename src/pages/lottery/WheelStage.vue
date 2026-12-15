@@ -1,12 +1,15 @@
 <script>
 // Kept across instances so switching modes or pages can't replay the last ending.
 let lastEnding = null;
+let lastWinterShow = null;
 </script>
 
 <script setup>
 // 轉盤玩法。玩法元件共同介面見 modes.js。
-import { computed, onUnmounted, ref, watch } from 'vue';
+import { inject, computed, onUnmounted, ref, watch } from 'vue';
 import { WHEEL_ENDINGS, WHEEL_SPIN_MS, planWheel, sliceAt, wheelEase } from '../../domain/lottery-wheel.js';
+import { selectWinterShow, winterShows } from '../../domain/winter-show.js';
+import SleighShow from './SleighShow.vue';
 import { wheelLine } from '../../domain/lottery-commentary.js';
 
 const props = defineProps({ names: { type: Array, default: () => [] }, live: Boolean });
@@ -18,6 +21,8 @@ const CX = 500,
   RADIUS = 430,
   TIP = 380,
   BASE_Y = 20;
+const christmas = inject('christmas', null);
+const winterColors = ['#215945', '#f4e8cb', '#942f36', '#d9ad61', '#174d41', '#fff5de', '#88323b', '#e4bd78'];
 const COLORS = [
   '#bfdbfe',
   '#fde68a',
@@ -28,6 +33,33 @@ const COLORS = [
   '#a5f3fc',
   '#fed7aa',
 ];
+
+function winterColor(index) {
+  return index > 0 && index === props.names.length - 1 && index % winterColors.length === 0
+    ? winterColors[2]
+    : winterColors[index % winterColors.length];
+}
+
+const phase = ref('idle');
+const flourish = ref('');
+const deliveryAngle = ref(0);
+const cues = {
+  ready: '雪橇到站，聖誕老人來拉轉盤！',
+  spin: '麋鹿起跑，金色緞帶拉起來！',
+  slow: '聽！麋鹿的鈴聲越來越近了。',
+  portal: '極光打開了一條通往北極的捷徑！',
+  bowling: '雪人瞄準了……全倒！',
+  slip: '湖面結冰，轉盤又滑了一段！',
+  break: '金色指針飛走了，快送一支新的！',
+  swap: '精靈把兩張禮物吊牌掛反了！',
+  grow: '雪球越滾越大，占滿了轉盤！',
+};
+function announce(key, options) {
+  if (!christmas?.value) return emit('say', wheelLine(key, options));
+  phase.value = options?.winner && !cues[key] ? 'win'
+    : ['ready', 'spin', 'slow', 'stop'].includes(key) ? key : 'twist';
+  emit('say', cues[key] ?? `聖誕快遞抵達！恭喜 ${options.winner}！`);
+}
 
 const wheelGroup = ref(null),
   pointerPath = ref(null),
@@ -119,6 +151,7 @@ function setPointerGroup(transform, opacity = 1) {
   pointerGroup.value?.setAttribute('opacity', String(opacity));
 }
 function reset() {
+  phase.value = 'idle';
   cancelAnimationFrame(frame);
   timers.forEach(clearTimeout);
   timers = [];
@@ -159,21 +192,32 @@ const springy = (p) => (p >= 1 ? 1 : 1 - Math.pow(2, -10 * p) * Math.cos(p * Mat
 async function play(winnerIndex, ending) {
   reset();
   const count = props.names.length;
-  const plan = planWheel(count, winnerIndex, Math.random, { ending, avoid: lastEnding });
-  if (!ending) lastEnding = plan.ending;
+  const show = christmas?.value ? ending || selectWinterShow(count, lastWinterShow) : null;
+  const winterShow = show === 'portal' || show === 'bowling' ? show : null;
+  // The portal and bowling ball supply their own approach to the saved winner.
+  const plan = planWheel(count, winnerIndex, Math.random, {
+    ending: winterShow ? 'normal' : show || ending, avoid: lastEnding,
+  });
+  const approach = winterShow ? plan.rotation - (winterShow === 'portal' ? 540 : 450) : plan.stopRotation;
+  flourish.value = show || plan.ending;
+  deliveryAngle.value = plan.pointerAngle;
+  if (!ending) {
+    if (show) lastWinterShow = show;
+    else lastEnding = plan.ending;
+  }
   const fast = reduceMotion();
   const winner = props.names[winnerIndex],
     decoy = props.names[plan.decoy];
   // Hold still briefly after entering full screen so the eye can settle before it moves.
-  emit('say', wheelLine('ready'));
+  announce('ready');
   await wait(fast ? 300 : 1200);
-  emit('say', wheelLine('spin'));
+  announce('spin');
   let lastSlice = sliceAt(count, 0),
     tilt = 0,
     lastAngle = 0,
     saidSlow = false;
   await animate(fast ? 2500 : WHEEL_SPIN_MS, (progress) => {
-    const angle = plan.stopRotation * wheelEase(progress);
+    const angle = approach * wheelEase(progress);
     setRotation(angle);
     const speed = angle - lastAngle;
     lastAngle = angle;
@@ -186,42 +230,57 @@ async function play(winnerIndex, ending) {
     setTilt(tilt);
     if (!saidSlow && progress > 0.55) {
       saidSlow = true;
-      emit('say', wheelLine('slow'));
+      announce('slow');
     }
     if (progress > 0.82 && !fast) zoom.value = true;
   });
   setTilt(0);
-  landed.value = plan.decoy;
-  emit('say', wheelLine('stop', { decoy }));
-  await wait(fast ? 500 : 1100);
+  if (!christmas?.value) {
+    landed.value = plan.decoy;
+    announce('stop', { decoy });
+    await wait(fast ? 500 : 1100);
+  }
 
   const reveal = (key) => {
     bubble.value = '';
     if (plan.decoy !== winnerIndex) lost.value = plan.ending === 'swap' ? winnerIndex : plan.decoy;
     landed.value = -1;
     winnerSlice.value = plan.winnerSlot;
-    emit('say', wheelLine(key, { winner }));
+    announce(key, { winner });
   };
   const jolt = (mark) => {
     if (!fast) {
       shaking.value = true;
       wait(500).then(() => (shaking.value = false));
     }
-    if (mark) bubble.value = mark;
+    if (mark && !christmas?.value) bubble.value = mark;
   };
 
-  if (plan.ending === 'normal') {
+  if (winterShow) {
+    announce(winterShow);
+    const portal = winterShow === 'portal';
+    await animate(fast ? 200 : 3200, (progress) => {
+      // Accelerate inside the portal, or just after the snowball hits the pins.
+      const t = Math.max(0, Math.min(1, (progress - (portal ? .12 : .45)) / (portal ? .78 : .55)));
+      const travel = portal ? t*t*(3-2*t) : 1-(1-t)**3;
+      setRotation(approach + (plan.rotation - approach) * travel);
+      setTilt(portal ? 0 : Math.sin(t * Math.PI * 10) * 26 * (1-t));
+    });
+    setRotation(plan.rotation);
+    setTilt(0);
+    reveal('winterWin');
+  } else if (plan.ending === 'normal') {
     reveal('normal');
   } else if (plan.ending === 'fake') {
     // Every cue of a twist, then nothing changes: "!?" no longer gives the result away.
     jolt('!?');
-    emit('say', wheelLine('fake'));
+    announce('fake');
     await animate(fast ? 300 : 1400, (p) => setTilt(Math.sin(p * Math.PI * 12) * 9 * (1 - p)));
     setTilt(0);
     await wait(fast ? 200 : 500);
     reveal('fakeWin');
   } else if (plan.ending === 'slip') {
-    emit('say', wheelLine('slip', { winner, decoy }));
+    announce('slip', { winner, decoy });
     await wait(fast ? 200 : 600);
     let lastSlice = sliceAt(count, plan.stopRotation);
     await animate(fast ? 300 : 1100, (p) => {
@@ -237,7 +296,7 @@ async function play(winnerIndex, ending) {
     reveal('slipWin');
   } else if (plan.ending === 'break') {
     jolt('!?');
-    emit('say', wheelLine('break', { winner, decoy }));
+    announce('break', { winner, decoy });
     await wait(fast ? 200 : 500);
     // The old pointer drops off the top; a new one falls in over the winner, anywhere.
     await animate(fast ? 300 : 800, (p) =>
@@ -259,7 +318,7 @@ async function play(winnerIndex, ending) {
     reveal('breakWin');
   } else if (plan.ending === 'swap') {
     jolt('!?');
-    emit('say', wheelLine('swap', { winner, decoy }));
+    announce('swap', { winner, decoy });
     await wait(fast ? 200 : 700);
     // Both names lift off and pass each other in a curve across the wheel.
     const spot = (index) => point(index * plan.slice + plan.slice / 2 + plan.rotation, RADIUS * 0.6);
@@ -285,7 +344,7 @@ async function play(winnerIndex, ending) {
     reveal('swapWin');
   } else if (plan.ending === 'grow') {
     jolt('?!');
-    emit('say', wheelLine('grow', { winner, decoy }));
+    announce('grow', { winner, decoy });
     await wait(fast ? 200 : 700);
     const from = plan.slice / 2;
     await animate(fast ? 300 : 1500, (p) => {
@@ -296,7 +355,7 @@ async function play(winnerIndex, ending) {
     reveal('growWin');
   } else {
     jolt(plan.ending === 'extend' ? '!?' : '?!');
-    emit('say', wheelLine(plan.ending, { winner, decoy }));
+    announce(plan.ending, { winner, decoy });
     await wait(fast ? 300 : 700);
     if (plan.ending === 'extend') {
       // Stretch from the top, through the centre, to the slice on the far side.
@@ -317,7 +376,7 @@ async function play(winnerIndex, ending) {
   }
   await wait(fast ? 600 : 1400);
   zoom.value = false;
-  return { ending: plan.ending, decoy };
+  return { ending: winterShow || plan.ending, decoy };
 }
 
 watch(
@@ -333,10 +392,14 @@ defineExpose({ play });
 
 // 本機預覽：只在 vite dev 顯示，不呼叫後端、不消耗獎品。
 const PREVIEW_LABELS = {
+  portal: '極光傳送門', bowling: '雪人保齡球',
   normal: '正常', fake: '虛驚一場', extend: '指針變長', bend: '指針彎曲',
   slip: '轉盤滑動', break: '指針斷掉', swap: '格子交換', grow: '格子放大',
 };
-const previewEndings = import.meta.env.DEV ? WHEEL_ENDINGS : [];
+const previewEndings = computed(() => {
+  if (!import.meta.env.DEV) return [];
+  return christmas?.value ? winterShows.map(key => ({ key })) : WHEEL_ENDINGS;
+});
 const previewing = ref(false);
 async function preview(key) {
   if (previewing.value || !props.names.length) return;
@@ -364,11 +427,26 @@ async function preview(key) {
       v-else
       class="wheel-svg"
       :class="{ 'wheel-zoom': zoom }"
-      viewBox="0 0 1000 1000"
+      :viewBox="christmas ? '-60 -185 1120 1210' : '0 0 1000 1000'"
       role="img"
       :aria-label="`抽獎轉盤，共 ${names.length} 人`"
     >
       <defs>
+        <linearGradient id="wheel-gold" x1="0" x2=".3" y2="1">
+          <stop stop-color="#fff5c5"/><stop offset=".22" stop-color="#eeb654"/>
+          <stop offset=".48" stop-color="#a96524"/><stop offset=".76" stop-color="#ffe6a1"/>
+          <stop offset="1" stop-color="#b67829"/>
+        </linearGradient>
+        <radialGradient id="wheel-face">
+          <stop stop-color="#351606" stop-opacity=".27"/>
+          <stop offset=".44" stop-color="#ffe6a4" stop-opacity=".04"/>
+          <stop offset=".88" stop-color="#fff9e5" stop-opacity=".08"/>
+          <stop offset="1" stop-color="#482809" stop-opacity=".30"/>
+        </radialGradient>
+        <radialGradient id="bulb-glow">
+          <stop stop-color="#fffde5"/><stop offset=".36" stop-color="#ffe08c"/>
+          <stop offset="1" stop-color="#ffb346" stop-opacity="0"/>
+        </radialGradient>
         <marker
           id="wheel-arrow"
           viewBox="0 0 10 10"
@@ -378,7 +456,7 @@ async function preview(key) {
           markerHeight="4"
           orient="auto-start-reverse"
         >
-          <path d="M0,0 L10,5 L0,10 z" fill="#b91c1c" />
+          <path d="M0,0 L10,5 L0,10 z" :fill="christmas ? '#ffd472' : '#b91c1c'" />
         </marker>
         <filter id="wheel-glow" x="-20%" y="-20%" width="140%" height="140%">
           <feGaussianBlur stdDeviation="8" result="blur" />
@@ -388,7 +466,19 @@ async function preview(key) {
           </feMerge>
         </filter>
       </defs>
+      <g :class="{ 'through-portal': phase === 'twist' && flourish === 'portal' }">
       <circle :cx="CX" :cy="CY" :r="RADIUS + 14" fill="#1e293b" />
+      <g v-if="christmas" aria-hidden="true" pointer-events="none">
+        <circle cx="500" cy="542" r="468" fill="#512c16"/>
+        <circle cx="500" cy="530" r="468" fill="url(#wheel-gold)"/>
+        <circle cx="500" cy="530" r="456" fill="#10352e" stroke="#592e12" stroke-width="3"/>
+        <circle cx="500" cy="530" r="430" fill="#ffe0a4" stroke="url(#wheel-gold)" stroke-width="9"/>
+        <g v-for="i in 48" :key="i" :transform="`rotate(${i * 7.5} 500 530)`">
+          <circle cx="500" cy="85" r="17" fill="url(#bulb-glow)" class="lamp" :style="{animationDelay: -i*.12+'s'}"/>
+          <circle cx="500" cy="85" r="5" fill="#fffbce"/>
+          <path d="M526 83l4-5 4 5-4 5Z" fill="#dfb467"/>
+        </g>
+      </g>
       <g ref="wheelGroup">
         <g
           v-for="(slice, index) in slices"
@@ -401,8 +491,8 @@ async function preview(key) {
         >
           <path
             :d="slice.path"
-            :fill="index === lost ? '#cbd5e1' : slice.color"
-            stroke="#fff"
+            :fill="index === lost ? '#cbd5e1' : christmas ? winterColor(index) : slice.color"
+            :stroke="christmas ? '#eac478' : '#fff'"
             stroke-width="2"
             :filter="index === winnerSlice ? 'url(#wheel-glow)' : undefined"
           />
@@ -414,13 +504,21 @@ async function preview(key) {
             text-anchor="middle"
             dominant-baseline="central"
             class="slice-label"
+            :style="christmas && index !== lost ? { fill: index % 2 ? '#162d26' : '#fff6de' } : null"
             :opacity="flying.includes(index) ? 0 : 1"
           >
             {{ slice.label }}
           </text>
         </g>
       </g>
-      <circle :cx="CX" :cy="CY" r="46" fill="#fff" stroke="#1e293b" stroke-width="8" />
+      <g v-if="christmas" pointer-events="none" aria-hidden="true">
+        <circle cx="500" cy="530" r="429" fill="url(#wheel-face)"/>
+        <circle cx="500" cy="538" r="66" fill="#402415" opacity=".65"/>
+        <circle cx="500" cy="530" r="65" fill="url(#wheel-gold)"/>
+        <circle cx="500" cy="530" r="54" fill="#124235" stroke="#754817" stroke-width="3"/>
+        <path :transform="`translate(${CX} ${CY})`" d="M0 -40L10 -13L39 -12L16 6L24 33L0 17L-24 33L-16 6L-39 -12L-10 -13Z" fill="#ffdf85"/>
+      </g>
+      <circle v-else :cx="CX" :cy="CY" r="46" fill="#fff" stroke="#1e293b" stroke-width="8" />
       <g ref="pointerGroup">
         <path
           ref="pointerPath"
@@ -428,7 +526,7 @@ async function preview(key) {
           class="wheel-pointer"
           marker-end="url(#wheel-arrow)"
         />
-        <circle :cx="CX" :cy="BASE_Y" r="16" fill="#b91c1c" />
+        <circle :cx="CX" :cy="BASE_Y" r="16" :fill="christmas ? '#ffd472' : '#b91c1c'" />
       </g>
       <text
         v-for="ghost in ghosts"
@@ -442,12 +540,26 @@ async function preview(key) {
       >
         {{ ghost.label }}
       </text>
+      </g>
+      <SleighShow v-if="christmas" :phase="phase" :ending="flourish" :angle="deliveryAngle"/>
       <text v-if="bubble" :x="CX + 70" y="70" class="wheel-bubble">{{ bubble }}</text>
     </svg>
   </div>
 </template>
 
 <style scoped>
+@media (prefers-reduced-motion: no-preference) {
+  .through-portal {transform-origin:500px 530px;animation:warp 3.2s ease-in-out both}
+  .lamp {animation:twinkle 1.44s ease-in-out infinite alternate}
+}
+@keyframes warp {
+  0%,12%,100% {transform:translate(0,0) scale(1)}
+  42% {transform:translate(-310px,-70px) scale(.03);opacity:0}
+  56% {transform:translate(310px,70px) scale(.03);opacity:0}
+  84% {transform:scale(1.04);opacity:1}
+}
+@keyframes twinkle {0%,25%{opacity:.12} 70%,100%{opacity:1}}
+
 .wheel-preview {
   display: flex;
   flex-wrap: wrap;
