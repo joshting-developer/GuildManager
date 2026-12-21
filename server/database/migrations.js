@@ -1,3 +1,4 @@
+import { cardAwards } from './migrations/0015-card-awards.js';
 import { attackInnerPowerConfigs } from './migrations/0014-attack-inner-power-configs.js';
 import { innerPowerConfigs } from './migrations/0013-inner-power-configs.js';
 import { memberEditAudit } from './migrations/0011-member-edit-audit.js';
@@ -17,4 +18,4 @@ import { attendance } from './migrations/0005-attendance.js';
 
 import { eventVideoMoves } from './migrations/0007-event-video-moves.js';
 
-export const mysqlMigrations = [initialSchema, repositoryLock, fileMetadata, fileStaging, attendance, battlePlayerStats, eventVideoMoves, professionManagement, lineupOb, discordSettings, memberEditAudit, dropMemberUpdatedBy, innerPowerConfigs, attackInnerPowerConfigs];
+export const mysqlMigrations = [initialSchema, repositoryLock, fileMetadata, fileStaging, attendance, battlePlayerStats, eventVideoMoves, professionManagement, lineupOb, discordSettings, memberEditAudit, dropMemberUpdatedBy, innerPowerConfigs, attackInnerPowerConfigs, cardAwards];

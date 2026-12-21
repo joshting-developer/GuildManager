@@ -1,3 +1,4 @@
+import { calculateAwards } from '../card-features.js';
 import { randomUUID } from 'node:crypto';
 import { EventVideoError, validateVideoSubmission, validateVideoProfessionUpdate, validateVideoMove, validateVideoDelete, validateVideoList } from '../../src/domain/event-videos.js';
 
@@ -197,9 +198,13 @@ export function createEventVideoRepository(db) {
         if (!profession)
           throw new EventVideoError('請選擇有效職業', 422, 'VIDEO_INVALID', { professionId: '職業已失效，請重新載入' });
         if (input.memberUid) {
-          const member = (await db.prepare('SELECT name, is_in_guild, is_in_club, removed_at FROM members WHERE uid = ?').get(input.memberUid));
+          const member = (await db.prepare('SELECT name, is_in_guild, is_in_club, removed_at, video_award FROM members WHERE uid = ? FOR UPDATE').get(input.memberUid));
           if (!member || member.removed_at || member.name !== input.name || !(member.is_in_guild || member.is_in_club))
             throw new EventVideoError('成員資料已更新，請重新載入後選擇成員', 409, 'VIDEO_MEMBER_CHANGED', { name: '請重新選擇成員' });
+          if (!member.video_award || (member.video_award === 2 && calculateAwards)) {
+            await db.prepare('UPDATE members SET video_award=? WHERE uid=?')
+              .run(calculateAwards ? 1 : 2, input.memberUid);
+          }
         }
         // A new request always creates a submission, even for identical names and URLs.
         const id = randomUUID();

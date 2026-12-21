@@ -68,6 +68,17 @@
   min-width: 160px;
   max-width: 230px;
 }
+.member-table .member-card-cell {
+  width: 1%;
+  padding-inline: 6px;
+  text-align: center;
+}
+.member-card-cell small { display: block; }
+@media (max-width: 600px) {
+  .member-table .member-uid { min-width: 88px; max-width: 104px; padding-inline: 8px; }
+  .member-table .member-name { min-width: 96px; padding-inline: 8px; }
+  .member-card-cell .v-btn { min-height: 40px; }
+}
 .member-name {
   font-weight: 600;
   min-width: 120px;

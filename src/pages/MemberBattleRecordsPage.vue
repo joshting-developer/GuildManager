@@ -1,7 +1,7 @@
 <script setup>
 import DataLoading from '../components/DataLoading.vue';
 import { battlePlayerName } from '../domain/battle-attributions.js';
-import { ref, shallowRef, computed, watch, onUnmounted, defineAsyncComponent } from 'vue';
+import { inject, ref, shallowRef, computed, watch, onUnmounted, defineAsyncComponent } from 'vue';
 import { mdiClose, mdiChartLine } from '@mdi/js';
 import { createMemberClient } from '../api/members.js';
 import { validatePersonalBattleFilters, filterPersonalBattles } from '../domain/personal-battle-filters.js';
@@ -11,6 +11,13 @@ import { eventTypeLabel } from '../domain/event-types.js';
 import { battleDateLabel, battleRoundLabel, battlePlayerValue, BATTLE_TABLE_COLUMNS } from '../domain/battle-statistics.js';
 import './battle-record-view.css';
 
+const battleCardsEnabled = inject('battleCardsEnabled', false);
+const cardOpen = ref(false);
+const BattleCard = defineAsyncComponent({
+  loader: () => import('../components/BattleCard.vue'),
+  loadingComponent: DataLoading,
+  delay: 0,
+});
 const PersonalBattleTrend = defineAsyncComponent({
   loader: () => import('../components/PersonalBattleTrend.vue'),
   loadingComponent: DataLoading,
@@ -159,6 +166,7 @@ watch(() => props.memberUid, () => {
   data.value = null;
   pagedData.value = null;
   known.value = new Map();
+  cardOpen.value = false;
   trendOpen.value = false;
   trendVisited.value = false;
   selection.value = new Set();
@@ -181,6 +189,7 @@ onUnmounted(() => { disposed = true; version++; });
       <p class="page-subtitle">{{ data?.member.profession || '個人戰績與參戰分析' }}</p>
     </div>
     <div class="personal-actions">
+      <v-btn v-if="battleCardsEnabled" color="primary" :disabled="loading || !!error || !selectedEntries.length" @click="cardOpen = true">戰績名片</v-btn>
       <v-btn href="#/members" variant="outlined">成員清單</v-btn>
       <v-btn href="#/battle-records" variant="text">戰績清單</v-btn>
       <v-btn variant="outlined" :disabled="loading" @click="load">重新載入</v-btn>
@@ -365,6 +374,7 @@ onUnmounted(() => { disposed = true; version++; });
         class="mt-4"
       />
     </v-card>
+    <BattleCard v-if="battleCardsEnabled && cardOpen" :member="data.member" :uid="memberUid" :entries="selectedEntries" @close="cardOpen = false" />
     <v-dialog v-model="trendOpen" eager class="personal-trend-dialog" transition="mobile-drawer" aria-labelledby="personal-trend-title" @after-enter="focusTrend" @after-leave="returnFromTrend">
       <div id="personal-trend-panel" class="personal-trend-panel">
         <header class="personal-trend-heading">
