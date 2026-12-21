@@ -1,5 +1,7 @@
-import { BATTLE_METRICS } from '../../src/domain/battle-statistics.js';
+import { calculateAwards } from '../card-features.js';
 import { fillBattlePlayerStats } from '../database/migrations/0006-battle-player-stats.js';
+import { BATTLE_METRICS } from '../../src/domain/battle-statistics.js';
+import { readCollection, roundAwards } from './card-collection.js';
 import { createFileMetadataRepository } from './file-metadata.js';
 import { asyncMap } from "./collections.js";
 import { createHash, randomUUID } from 'node:crypto';
@@ -292,9 +294,12 @@ export function createBattleRecordRepository(db, {
       const readAll = personalBattleReadAll(filterInput);
       const memberUid = text(uid, '成員', 64);
       const member = (await db
-        .prepare('SELECT name, primary_profession AS profession FROM members WHERE uid = ?')
+        .prepare(input.collection === true
+          ? 'SELECT video_award FROM members WHERE uid = ?'
+          : 'SELECT name, primary_profession AS profession FROM members WHERE uid = ?')
         .get(memberUid));
       if (!member) throw new BattleRecordError('找不到這位成員', 404, 'MEMBER_NOT_FOUND');
+      if (input.collection === true) return readCollection(db, memberUid, member.video_award);
       const from = `FROM battle_player_links l
         JOIN battle_player_stats p ON p.record_id=l.record_id AND p.player_index=l.player_index
         JOIN battle_records r ON r.id=l.record_id`;
@@ -566,7 +571,17 @@ export function createBattleRecordRepository(db, {
             record.isInternal ? 1 : 0,
             fileReferences.csv[index].id,
           ));
-          await db.prepare(fillBattlePlayerStats + ' WHERE r.id = ?').run(id);
+          if (!calculateAwards) {
+            await db.prepare(fillBattlePlayerStats + ' WHERE r.id = ?').run(id);
+          } else {
+            // Parse one array, not the entire list of awards for every player.
+            const proofs = roundAwards(attribution.players);
+            const rows = attribution.players.map((player, i) => ({ player, proof: proofs[i] }));
+            await db.prepare(`INSERT INTO battle_player_stats (record_id,player_index,player_json,card_awards)
+              SELECT ?,p.position-1,p.player,p.proof FROM JSON_TABLE(?, '$[*]' COLUMNS
+                (position FOR ORDINALITY, player JSON PATH '$.player', proof JSON PATH '$.proof')) p`)
+              .run(id, JSON.stringify(rows));
+          }
           for (const [index, player] of record.players.entries()) {
             const target = attribution.targets.get(index);
             const matches = byName.get(player.player) || [];

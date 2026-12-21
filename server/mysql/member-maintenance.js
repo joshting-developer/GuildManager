@@ -88,7 +88,7 @@ export function createMemberMaintenance(db, { getMember, updateMember, reference
             throw new MemberError(409, 'DUPLICATE_UID', '這個 UID 已在成員清單中', { uid: '這個 UID 已存在' });
           // Copy first, then move foreign keys, then remove the old key, all in one transaction.
           const columns = (await db.memberColumns()).map((column) => column.name);
-          const row = (await db.prepare('SELECT * FROM members WHERE uid=?').get(uid));
+          const row = (await db.prepare(`SELECT ${columns.join(',')} FROM members WHERE uid=?`).get(uid));
           (await db.prepare(`INSERT INTO members (${columns.join(',')}) VALUES (${columns.map(() => '?').join(',')})`)
             .run(...columns.map((key) => key === 'uid' ? newUid : row[key])));
           for (const [table, column] of [['inner_power_configs', 'member_uid'], ['attack_inner_power_configs', 'member_uid'], ['member_edit_logs', 'member_uid'], ['member_name_history', 'member_uid'],

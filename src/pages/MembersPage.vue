@@ -2,7 +2,7 @@
 import { VSwitch } from 'vuetify/components';
 import MemberEditHistoryDrawer from '../components/MemberEditHistoryDrawer.vue';
 import DataLoading from '../components/DataLoading.vue';
-import { computed, inject, onMounted, onBeforeUnmount, ref, watch } from 'vue';
+import { defineAsyncComponent, shallowRef, computed, inject, onMounted, onBeforeUnmount, ref, watch } from 'vue';
 import {
   mdiAccountGroupOutline,
   mdiPlus,
@@ -23,7 +23,27 @@ import './members.css';
 import MemberImportDialog from './MemberImportDialog.vue';
 import MemberMaintenanceDialog from './MemberMaintenanceDialog.vue';
 
+import TitleGuide from '../components/TitleGuide.vue';
 const client = createMemberClient();
+const BattleCard = defineAsyncComponent(() => import('../components/BattleCard.vue'));
+const battleCardsEnabled = inject('battleCardsEnabled', false);
+const preview = shallowRef(null);
+const pendingUid = ref('');
+const cardIssue = ref(null);
+async function showCard(uid) {
+  if (pendingUid.value) return;
+  pendingUid.value = uid;
+  cardIssue.value = null;
+  try {
+    const { member, entries } = await client.getBattleRecords(uid, 1);
+    if (!member?.name || !Array.isArray(entries)) throw new Error('戰績格式異常，請重試');
+    preview.value = { uid, member, entries: entries.slice(0, 10) };
+  } catch (error) {
+    cardIssue.value = { uid, message: error.message };
+  } finally {
+    pendingUid.value = '';
+  }
+}
 const auth = inject('calendarAuth', null);
 const canMaintain = computed(() => ['admin', 'manager'].includes(auth?.user.value?.role));
 const editHistoryOpen = ref(false);
@@ -388,6 +408,7 @@ function formatDate(value) {
         >重新載入</v-btn
       >
     </div>
+    <TitleGuide v-if="battleCardsEnabled" />
     <div v-if="loading" class="empty-state" :aria-busy="loading">
       <v-skeleton-loader type="table-row, table-row, table-row" />
       <DataLoading>正在載入成員與職業…</DataLoading>
@@ -506,6 +527,7 @@ function formatDate(value) {
               <thead>
                 <tr>
                   <th scope="col">UID</th>
+                  <th v-if="battleCardsEnabled" scope="col" class="member-card-cell">名片</th>
                   <th scope="col">名稱</th>
                   <th scope="col">主職業</th>
                   <th scope="col">副職業</th>
@@ -518,6 +540,12 @@ function formatDate(value) {
               <tbody>
                 <tr v-for="member in visibleMembers" :key="member.uid">
                   <td class="member-uid">{{ member.uid }}</td>
+                  <td v-if="battleCardsEnabled" class="member-card-cell">
+                    <v-btn size="small" variant="tonal" color="primary"
+                      :loading="pendingUid === member.uid" :disabled="!!pendingUid"
+                      :aria-label="member.name + ' 的戰績名片'" @click="showCard(member.uid)">戰績名片</v-btn>
+                    <small v-if="cardIssue?.uid === member.uid" role="status">{{ cardIssue.message }}</small>
+                  </td>
                   <td class="member-name">{{ member.name }}</td>
                   <td>
                     <span class="profession-label"
@@ -611,6 +639,7 @@ function formatDate(value) {
     </template>
   </section>
 
+  <BattleCard v-if="battleCardsEnabled && preview" v-bind="preview" from-list @close="preview = null" />
   <v-dialog
     :model-value="dialog"
     :persistent="saving"

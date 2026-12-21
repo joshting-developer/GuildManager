@@ -1,3 +1,4 @@
+import { battleCardsEnabled } from './card-features.js';
 import { InnerPowerError } from '../src/domain/inner-power-config.js';
 import { ProfessionError } from '../src/domain/professions.js';
 import { packPersonalBattles } from '../src/domain/personal-battle-transport.js';
@@ -130,7 +131,8 @@ export function createApp(repository, { authNow, notifier = null, log = console,
   app.get('/api/attendance', async (request, response) => response.json(await repository.getAttendanceHistory(request.query)));
   app.patch('/api/attendance', async (request, response) => response.json(await repository.saveAttendance(request.body, attendanceAccess(request, ['admin','manager']))));
   app.get('/api/platform-settings', async (_request, response) => {
-    response.json(await repository.getPlatformSettings());
+    const settings = await repository.getPlatformSettings();
+    response.json(battleCardsEnabled ? settings : { ...settings, battleCardsEnabled: false });
   });
   app.patch('/api/admin/platform-settings', async (request, response) => {
     response.json(await repository.updatePlatformSettings(request.body, fileAccess(request, ['admin'])));
@@ -400,6 +402,12 @@ export function createApp(repository, { authNow, notifier = null, log = console,
     response.json(await repository.deleteMemberPermanently(request.params.uid, request.body, request.auth?.user));
   });
   app.get('/api/members/:uid/battle-records', async (request, response) => {
+    if (request.query.collection === 'true') {
+      if (!battleCardsEnabled)
+        return response.status(404).json({ error: { message: '戰績名片已暫停使用' } });
+      response.json(await repository.getMemberBattleRecords(request.params.uid, { collection: true }));
+      return;
+    }
     const result = await repository.getMemberBattleRecords(request.params.uid, {
         page: request.query.page === undefined ? 1 : Number(request.query.page),
         startDate: request.query.startDate,

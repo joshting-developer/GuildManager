@@ -123,6 +123,8 @@ const platformName = ref(cachedPlatform?.name || ''),
   platformIcon = ref(cachedPlatform?.iconSrc || null),
   platformError = ref('');
 if (cachedPlatform) document.title = `${cachedPlatform.name} · 幫會管理平台`;
+const battleCardsEnabled = ref(false);
+provide('battleCardsEnabled', battleCardsEnabled);
 let platformLoadVersion = 0;
 function applyPlatform(platform) {
   platformLoadVersion++;
@@ -136,7 +138,10 @@ async function loadPlatform() {
   const version = ++platformLoadVersion;
   try {
     const result = await platformClient.getSettings();
-    if (!disposed && version === platformLoadVersion) applyPlatform(result.platform);
+    if (!disposed && version === platformLoadVersion) {
+      battleCardsEnabled.value = result.battleCardsEnabled !== false;
+      applyPlatform(result.platform);
+    }
   } catch (cause) {
     if (!disposed && version === platformLoadVersion) platformError.value = cause.message;
   }
