@@ -10,6 +10,11 @@ on:
         required: false
         default: ''
         type: string
+      allow_rollback_incompatible:
+        description: 'Accept that the current image cannot restart after a new migration ID is applied'
+        required: false
+        default: false
+        type: boolean
 
 permissions:
   contents: read
@@ -21,8 +26,108 @@ concurrency:
 jobs:
   verify:
     uses: ./.github/workflows/verify.yml
-  deploy:
+  validation-migration:
+    name: Validation migration
     needs: verify
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    environment: fly
+    outputs:
+      baseline_digest: ${{ steps.baseline.outputs.baseline_digest }}
+      release_target: ${{ steps.baseline.outputs.release_target }}
+      baseline_ledger: ${{ steps.validation.outputs.baseline_ledger }}
+      target_ledger: ${{ steps.validation.outputs.target_ledger }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7
+        with:
+          node-version: '22'
+          package-manager-cache: false
+      - run: npm ci --omit=dev --no-audit --no-fund
+      - uses: superfly/flyctl-actions/setup-flyctl@98172f70657cb3e15db199af139be99bd3e61200
+        with:
+          version: '0.5.10'
+      - name: Prepare private Fly configuration
+        env:
+          FLY_DEPLOY_CONFIG: ${{ secrets.FLY_DEPLOY_CONFIG }}
+          DEPLOY_IMAGE: ${{ inputs.image || '' }}
+        run: python3 tools/prepare-fly-deploy.py
+      - name: Resolve and pull the current Fly image
+        id: baseline
+        env:
+          FLY_API_TOKEN: ${{ secrets.FLY_API_TOKEN }}
+          DEPLOY_IMAGE: ${{ inputs.image || '' }}
+        run: python3 tools/fly-release-baseline.py prepare
+      - name: Build the candidate app image
+        if: ${{ !inputs.image }}
+        run: docker build --target runtime -t guild-migration-candidate .
+      - name: Validate schema and API with isolated data
+        id: validation
+        env:
+          DEPLOY_IMAGE: ${{ inputs.image || '' }}
+          ALLOW_ROLLBACK_INCOMPATIBLE: ${{ github.event_name == 'workflow_dispatch' && inputs.allow_rollback_incompatible && 'true' || 'false' }}
+        run: bash tools/validate-release-migration.sh
+      - name: Remove private Fly configuration
+        if: always()
+        run: rm -f fly.toml
+
+  migrate:
+    name: Migrate
+    needs: validation-migration
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    environment: fly
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7
+        with:
+          node-version: '22'
+          package-manager-cache: false
+      - run: npm ci --omit=dev --no-audit --no-fund
+      - name: Ensure MySQL backup client is installed
+        if: ${{ !inputs.image }}
+        run: |
+          if ! mysqldump --no-defaults --help 2>/dev/null | grep 'ssl-mode' >/dev/null; then
+            sudo apt-get update && sudo apt-get install -y mysql-client
+          fi
+          if ! mysqldump --no-defaults --help | grep 'ssl-mode' >/dev/null; then
+            echo '::error title=MySQL backup client unsupported::Install Oracle MySQL mysqldump with VERIFY_IDENTITY support.'
+            exit 1
+          fi
+      - uses: superfly/flyctl-actions/setup-flyctl@98172f70657cb3e15db199af139be99bd3e61200
+        with:
+          version: '0.5.10'
+      - name: Prepare private Fly configuration
+        env:
+          FLY_DEPLOY_CONFIG: ${{ secrets.FLY_DEPLOY_CONFIG }}
+          DEPLOY_IMAGE: ${{ inputs.image || '' }}
+        run: python3 tools/prepare-fly-deploy.py
+      - name: Recheck the deployed image and target
+        env:
+          FLY_API_TOKEN: ${{ secrets.FLY_API_TOKEN }}
+          BASELINE_DIGEST: ${{ needs.validation-migration.outputs.baseline_digest }}
+          RELEASE_TARGET: ${{ needs.validation-migration.outputs.release_target }}
+        run: python3 tools/fly-release-baseline.py check
+      - name: Back up MySQL and apply the validated migration
+        env:
+          MYSQL_MIGRATION_CONFIG: ${{ secrets.MYSQL_MIGRATION_CONFIG }}
+          MIGRATION_BACKUP_CONFIG: ${{ secrets.MIGRATION_BACKUP_CONFIG }}
+          BASELINE_LEDGER: ${{ needs.validation-migration.outputs.baseline_ledger }}
+          TARGET_LEDGER: ${{ needs.validation-migration.outputs.target_ledger }}
+          DEPLOY_IMAGE: ${{ inputs.image || '' }}
+        run: |
+          python3 tools/prepare-fly-deploy.py --check-migration-target
+          node tools/release-migration.js apply-production
+      - name: Remove private Fly configuration
+        if: always()
+        run: rm -f fly.toml
+
+  deploy:
+    needs: [validation-migration, migrate]
     runs-on: ubuntu-latest
     timeout-minutes: 25
     environment: fly
@@ -42,18 +147,24 @@ jobs:
         env:
           FLY_API_TOKEN: ${{ secrets.FLY_API_TOKEN }}
           DEPLOY_IMAGE: ${{ inputs.image || '' }}
+          BASELINE_DIGEST: ${{ needs.validation-migration.outputs.baseline_digest }}
+          RELEASE_TARGET: ${{ needs.validation-migration.outputs.release_target }}
         shell: bash
         run: |
           set -euo pipefail
+          python3 tools/fly-release-baseline.py check
           args=(--config "$GITHUB_WORKSPACE/fly.toml" --ha=false)
           if [ -n "$DEPLOY_IMAGE" ]; then
             args+=(--image "$DEPLOY_IMAGE")
           else
             args+=(--remote-only --dockerfile "$GITHUB_WORKSPACE/Dockerfile" --image-label "git-${GITHUB_SHA}")
           fi
-          if ! flyctl config validate --strict --config "$GITHUB_WORKSPACE/fly.toml" > "$RUNNER_TEMP/fly-deploy.log" 2>&1 ||
-             ! flyctl deploy "${args[@]}" >> "$RUNNER_TEMP/fly-deploy.log" 2>&1; then
-            echo 'Fly deployment failed; inspect private platform logs. Configuration and provider output withheld.'
+          if ! flyctl config validate --strict --config "$GITHUB_WORKSPACE/fly.toml" > "$RUNNER_TEMP/fly-deploy.log" 2>&1; then
+            echo '::error title=Fly configuration validation failed::Check the private Fly configuration. The migration stage already completed.'
+            exit 1
+          fi
+          if ! flyctl deploy "${args[@]}" >> "$RUNNER_TEMP/fly-deploy.log" 2>&1; then
+            echo '::error title=Fly deployment failed::Check private Machine and app logs. The migration stage already completed. Confirm schema compatibility before rolling back.'
             exit 1
           fi
           echo 'Fly deployment completed with platform health checks.'
@@ -63,19 +174,21 @@ jobs:
           python3 - <<'PYTHON'
           import json, os, sys, tomllib, urllib.request
           from pathlib import Path
+          check = 'HTTPS origin'
           try:
               config = tomllib.loads((Path(os.environ['GITHUB_WORKSPACE']) / 'fly.toml').read_text())
               origin = config['env']['APP_ORIGIN']
               if not origin.startswith('https://'):
                   raise ValueError('HTTPS required')
               for path in ['/api/live', '/api/health']:
+                  check = path
                   # Cloudflare rejects the default Python-urllib User-Agent with error 1010.
                   request = urllib.request.Request(origin + path, headers={'User-Agent': 'GuildManager-Deploy-Check/1.0'})
                   with urllib.request.urlopen(request, timeout=60) as response:
                       if response.status != 200 or json.loads(response.read(4096)).get('status') != 'ok':
                           raise ValueError('Not ready')
           except Exception:
-              print('HTTPS readiness check failed; private details withheld', file=sys.stderr)
+              print(f'::error title=Post-deploy HTTPS check failed::{check} did not pass. Check Fly Machine health and private app logs. The migration stage already completed.', file=sys.stderr)
               sys.exit(1)
           print('HTTPS live and database readiness checks passed')
           PYTHON

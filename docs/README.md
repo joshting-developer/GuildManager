@@ -15,6 +15,7 @@
 
 - [正式環境](production-environment.md)
 - [Fly.io 部署](fly-deployment.md)
+- [正式環境 MySQL migration](production-migrations.md)
 - [私有檔案服務](r2-storage.md)
 - [GAS 舊資料匯入](legacy-import.md)
 

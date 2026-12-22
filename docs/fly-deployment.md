@@ -31,7 +31,7 @@
 
 在 GitHub 的 `fly` Environment 設定 `FLY_DEPLOY_CONFIG`（私人 `fly.toml` 全文）及 `FLY_API_TOKEN`（限該 App 的 deploy token, 設合理期限並定期輪替）。依團隊發布權限設定 Environment 的核准人與允許分支／Tag；不要將部署 Secrets 提供給一般測試 job
 
-發布使用通過測試的 commit 建置, 映像標籤為 `git-<完整 commit SHA>`。私人設定只在部署 job 以 0600 暫存檔還原, Fly 原始輸出不進公開 log 或 artifact, 結束清除。失敗時到受限的 Fly 控制台查 Machine 與應用日誌。部署不自動執行 migration、初始化帳號或匯入資料, 有 schema 變動時先另行備份與驗證相容性
+發布使用通過測試的 commit 建置, 映像標籤為 `git-<完整 commit SHA>`。私人設定只在使用它的發布 job 以 0600 暫存檔還原, Fly 原始輸出不進公開 log 或 artifact, 結束清除。失敗時到受限的 Fly 控制台查 Machine 與應用日誌。現行流程在 Verify 後依序執行 Validation migration、Migrate 與 Deploy。正式 MySQL 由專用 job 備份並套用，帳號初始化和資料匯入依獨立流程操作。環境設定、錯誤處理與回退條件見 [正式環境 MySQL migration](production-migrations.md)。
 
 回退時手動執行 `Deploy`, 在 `image` 填入該 App 已驗證的 `registry.fly.io/<app>@sha256:<digest>`。不接受其他 App、可變標籤或任意命令。先從私人發布紀錄取得前一映像 digest, 確認與目前 schema 相容；回退映像不還原資料庫。首次部署沒有前一版本時不能宣稱回退演練已完成
 

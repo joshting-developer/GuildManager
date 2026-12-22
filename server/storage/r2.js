@@ -9,7 +9,7 @@ export class FileStorageError extends Error {
   }
 }
 
-function configuration(env) {
+export function r2Config(env) {
   const endpoint = env.R2_ENDPOINT;
   if (typeof endpoint !== 'string' || !/^https:\/\/[a-f0-9]{32}\.r2\.cloudflarestorage\.com\/?$/.test(endpoint) ||
       !/^[a-z0-9][a-z0-9-]{1,61}[a-z0-9]$/.test(env.R2_BUCKET || '') ||
@@ -29,7 +29,7 @@ function validateKey(key) {
 
 /** Bounded private object IO. No listing, public ACL, presigning or automatic retries. */
 export function createR2Storage(env, { client: injectedClient, timeoutMs = 15000, maxBytes = 4 * 1024 * 1024 } = {}) {
-  const { endpoint, bucket } = configuration(env);
+  const { endpoint, bucket } = r2Config(env);
   if (!Number.isInteger(timeoutMs) || timeoutMs < 1 || timeoutMs > 60000 ||
       !Number.isInteger(maxBytes) || maxBytes < 1 || maxBytes > 4 * 1024 * 1024) throw new FileStorageError();
   // Node's global TLS escape hatch must not silently disable certificate validation.
