@@ -38,20 +38,28 @@ function versions(migrations, rows) {
   });
 }
 
-export async function migrationStatus(database, migrations) {
-  const expected = manifest(migrations);
+async function migrationRows(database) {
   const [table] = await database.query("SELECT COUNT(*) AS count FROM information_schema.tables WHERE table_schema = DATABASE() AND table_name = 'schema_migrations'");
-  const rows = Number(table.count)
+  return Number(table.count)
     ? await database.query('SELECT id, checksum, state, completed_steps FROM schema_migrations ORDER BY id')
     : [];
-  return versions(expected, rows);
+}
+
+export async function migrationFingerprint(database) {
+  const rows = await migrationRows(database);
+  return createHash('sha256').update(JSON.stringify(rows.map(({ id, checksum, state, completed_steps }) =>
+    [id, checksum, state, completed_steps]))).digest('hex');
+}
+
+export async function migrationStatus(database, migrations) {
+  return versions(manifest(migrations), await migrationRows(database));
 }
 
 export function migrationLockName(databaseName) {
   return 'guildmanager:migrate:' + createHash('sha256').update(databaseName).digest('hex').slice(0, 40);
 }
 
-export async function migrateMysql(database, migrations, { lockTimeout = 10 } = {}) {
+export async function migrateMysql(database, migrations, { lockTimeout = 10, beforeApply } = {}) {
   const expected = manifest(migrations);
   if (!Number.isInteger(lockTimeout) || lockTimeout < 0 || lockTimeout > 60) throw new MigrationError('MIGRATION_MANIFEST');
   return database.withConnection(async (connection) => {
@@ -79,14 +87,21 @@ export async function migrateMysql(database, migrations, { lockTimeout = 10 } = 
       }
       const applied = new Set(rows.map((row) => row.id));
       const result = { applied: [], skipped: [...applied] };
+      if (beforeApply) await beforeApply(connection, status);
       for (const migration of expected) {
         if (applied.has(migration.id)) continue;
         // DDL implicitly commits. A durable started row prevents unsafe automatic recovery.
         await connection.query('INSERT INTO schema_migrations (id, checksum, state, started_at) VALUES (?, ?, ?, ?)',
           [migration.id, migration.checksum, 'started', new Date().toISOString()]);
         for (const [index, statement] of migration.statements.entries()) {
-          await connection.query(statement);
-          await connection.query('UPDATE schema_migrations SET completed_steps = ? WHERE id = ?', [index + 1, migration.id]);
+          try {
+            await connection.query(statement);
+            await connection.query('UPDATE schema_migrations SET completed_steps = ? WHERE id = ?', [index + 1, migration.id]);
+          } catch (error) {
+            error.migrationId = migration.id;
+            error.migrationStep = index + 1;
+            throw error;
+          }
         }
         await connection.query('UPDATE schema_migrations SET state = ?, applied_at = ? WHERE id = ?', ['applied', new Date().toISOString(), migration.id]);
         result.applied.push(migration.id);

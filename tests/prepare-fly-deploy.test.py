@@ -53,6 +53,15 @@ class DeployTest(unittest.TestCase):
                 with self.assertRaises(ValueError):
                     deploy.prepare(CONFIG, image, folder)
 
+    def test_migration_configuration_matches_deployment_and_uses_a_dedicated_backup_bucket(self):
+        database = {'DB_HOST': 'database.example.test', 'DB_DATABASE': 'guild'}
+        config = {'env': {**database, 'DB_PORT': 3306, 'R2_BUCKET': 'example-attachments'}}
+        deploy.check_migration_target(config, database, {'R2_BUCKET': 'example-backups'})
+        with self.assertRaisesRegex(ValueError, 'DB_HOST, DB_PORT and DB_DATABASE'):
+            deploy.check_migration_target(config, {**database, 'DB_PORT': 3307}, {})
+        with self.assertRaisesRegex(ValueError, 'dedicated private bucket'):
+            deploy.check_migration_target(config, database, {'R2_BUCKET': 'example-attachments'})
+
 
 if __name__ == '__main__':
     unittest.main()
