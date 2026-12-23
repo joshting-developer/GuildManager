@@ -223,6 +223,10 @@ export function createEventVideoRepository(db) {
           profession.name,
           profession.colorcode,
         ));
+        if (input.memberUid) {
+          await db.prepare('INSERT INTO card_video_owners (video_id,member_uid,awarded) VALUES (?,?,?)')
+            .run(id, input.memberUid, Number(calculateAwards));
+        }
         const video = (await db
           .prepare(`SELECT ${columns} FROM event_video_submissions WHERE id = ?`)
           .get(id));

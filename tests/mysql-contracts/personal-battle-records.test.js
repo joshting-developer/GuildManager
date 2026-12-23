@@ -196,10 +196,11 @@ test('player projection migration backfills existing JSON without changing perso
     await db.query('DROP TABLE discord_settings');
     await db.query('DROP TABLE event_lineup_ob');
     await db.query('DROP TABLE event_video_move_requests');
+    await db.query('DROP TABLE card_video_owners');
     await db.query('ALTER TABLE members DROP COLUMN video_award');
     await db.query('DROP TABLE battle_player_stats');
-    await db.query("DELETE FROM schema_migrations WHERE id IN ('0006_battle_player_stats', '0007_event_video_moves', '0008_profession_management', '0009_lineup_ob', '0010_discord_settings', '0011_member_edit_audit', '0012_drop_member_updated_by', '0013_inner_power_configs', '0014_attack_inner_power_configs', '0015_card_awards')");
-    assert.deepEqual((await migrateMysql(db, mysqlMigrations)).applied, ['0006_battle_player_stats', '0007_event_video_moves', '0008_profession_management', '0009_lineup_ob', '0010_discord_settings', '0011_member_edit_audit', '0012_drop_member_updated_by', '0013_inner_power_configs', '0014_attack_inner_power_configs', '0015_card_awards']);
+    await db.query("DELETE FROM schema_migrations WHERE id IN ('0006_battle_player_stats', '0007_event_video_moves', '0008_profession_management', '0009_lineup_ob', '0010_discord_settings', '0011_member_edit_audit', '0012_drop_member_updated_by', '0013_inner_power_configs', '0014_attack_inner_power_configs', '0015_card_awards', '0016_card_season')");
+    assert.deepEqual((await migrateMysql(db, mysqlMigrations)).applied, ['0006_battle_player_stats', '0007_event_video_moves', '0008_profession_management', '0009_lineup_ob', '0010_discord_settings', '0011_member_edit_audit', '0012_drop_member_updated_by', '0013_inner_power_configs', '0014_attack_inner_power_configs', '0015_card_awards', '0016_card_season']);
     assert.deepEqual(await repo.getMemberBattleRecords('migration-member', { all: true }), before);
     const paged = await repo.getMemberBattleRecords('migration-member');
     assert.deepEqual(paged.summary, summarizePersonalBattles(before.entries));
@@ -210,12 +211,12 @@ test('collection survives reload and only valid source records grant titles', as
   let repo = await createRepository();
   try {
     await add(repo, '001', '空城');
-    const { result } = await upload(repo, {ourSide: 'red'});
+    const { result } = await upload(repo, {ourSide: 'red', datetime: '2026-12-16', csvText: csv.replace(',100,10,', ',63000000,10,')});
     const record = result.records[0];
     const get = async () => (await repo.getMemberBattleRecords('001', {collection:true})).collection;
-    assert.ok((await get()).includes('奈何橋月票'));
+    assert.ok((await get()).includes('路過順手救世界'));
     repo = await reopenTestRepository(repo);
-    assert.ok((await get()).includes('奈何橋月票'));
+    assert.ok((await get()).includes('路過順手救世界'));
     await repo.deleteBattleRecord(record.id,record.revision);
     assert.deepEqual(await get(), []);
   } finally { await repo.close(); }
