@@ -23,7 +23,7 @@ openssl req -x509 -newkey rsa:2048 -nodes -days 1 -subj '/CN=Migration CI CA' \
   -keyout "$work/ca-key.pem" -out "$work/ca.pem" >"$work/openssl.log" 2>&1
 openssl req -newkey rsa:2048 -nodes -subj '/CN=mysql' -keyout "$work/server-key.pem" \
   -out "$work/server.csr" >>"$work/openssl.log" 2>&1
-printf 'subjectAltName=DNS:mysql,IP:127.0.0.1\n' >"$work/server.ext"
+printf 'subjectAltName=DNS:mysql,DNS:localhost\n' >"$work/server.ext"
 openssl x509 -req -CA "$work/ca.pem" -CAkey "$work/ca-key.pem" -CAcreateserial \
   -in "$work/server.csr" -out "$work/server.pem" -days 1 -extfile "$work/server.ext" >>"$work/openssl.log" 2>&1
 # This short-lived test key is read by the MySQL container's non-root user.
@@ -62,8 +62,9 @@ R2_SECRET_ACCESS_KEY=synthetic-r2-secret
 ENV
 db_port=$(docker port "$mysql" 3306/tcp | cut -d: -f2)
 db() {
-  env -i PATH="$PATH" DB_HOST=127.0.0.1 DB_PORT="$db_port" DB_SSL_CA_FILE="$work/ca.pem" \
-    node --env-file="$work/database.env" tools/release-migration.js "$@"
+  # Match the TLS hostname and connect to Docker's IPv4 loopback port.
+  env -i PATH="$PATH" DB_HOST=localhost DB_PORT="$db_port" DB_SSL_CA_FILE="$work/ca.pem" \
+    node --dns-result-order=ipv4first --env-file="$work/database.env" tools/release-migration.js "$@"
 }
 container() {
   docker run --network "$network" --env-file "$work/database.env" \
@@ -87,6 +88,7 @@ const db = createMysqlDatabase(process.env);
 try { await migrateMysql(db, mysqlMigrations); } finally { await db.close(); }'
 printf '%s' '{"username":"migration-admin","password":"synthetic-migration-password"}' |
   container --rm -i guild-migration-baseline node server/create-account.js
+stage='Read isolated baseline ledger from runner'
 baseline=$(db fingerprint)
 stage='Verify deployed image before migration'
 start_api "$old" guild-migration-baseline
