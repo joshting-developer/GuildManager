@@ -12,6 +12,7 @@
     "battle_records",
     "battle_sync_requests",
     "battle_uploads",
+    "card_video_owners",
     "discord_settings",
     "duties",
     "event_batch_items",
@@ -402,6 +403,11 @@
       "request_id",
       "input_hash",
       "result_json"
+    ],
+    "card_video_owners": [
+      "video_id",
+      "member_uid",
+      "awarded"
     ]
   },
   "foreignKeys": [
@@ -416,6 +422,8 @@
     "battle_records.event_id.scheduled_events.id",
     "battle_records.upload_id.battle_uploads.id",
     "battle_uploads.image_file_id.file_metadata.id",
+    "card_video_owners.member_uid.members.uid",
+    "card_video_owners.video_id.event_video_submissions.id",
     "event_batch_items.batch_request_id.event_batches.request_id",
     "event_batch_items.event_id.scheduled_events.id",
     "event_dates.event_id.scheduled_events.id",

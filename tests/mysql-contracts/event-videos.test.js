@@ -109,7 +109,7 @@ test('video professions are required snapshots and selected members must still m
       assert.equal(saved.video.professionColorcode, (await repo.listProfessions()).professions.find(row => row.job_id === 3).colorcode);
       assert.ok(!('memberUid' in saved.video));
       const titles = async uid => (await repo.getMemberBattleRecords(uid, { collection: true })).collection;
-      assert.deepEqual(await titles('club'), ['幫會御用攝影師']);
+      assert.deepEqual(await titles('club'), ['開機就有戲']);
       assert.deepEqual(await titles('guild'), []);
       assert.deepEqual((await repo.submitEventVideo(event.id, input)), saved);
       (await assert.rejects(async () => (await repo.submitEventVideo(event.id, { ...input, professionId: 1 })), code('REQUEST_CONFLICT')));
@@ -119,9 +119,12 @@ test('video professions are required snapshots and selected members must still m
     // Recreate a pre-upgrade submission with a verified UID and a same-name bystander.
     const { cardAwards } = await import('../../server/database/migrations/0015-card-awards.js');
     const db = repositoryDatabase(repo);
+    await db.query('DELETE FROM card_video_owners');
     await db.query('UPDATE members SET video_award=0');
     await db.query(cardAwards.statements.at(-1));
-    assert.deepEqual((await repo.getMemberBattleRecords('club', { collection: true })).collection, ['幫會御用攝影師']);
+    const { cardSeason } = await import('../../server/database/migrations/0016-card-season.js');
+    await db.query(cardSeason.statements.at(-1));
+    assert.deepEqual((await repo.getMemberBattleRecords('club', { collection: true })).collection, ['開機就有戲']);
     assert.deepEqual((await repo.getMemberBattleRecords('guild', { collection: true })).collection, []);
     assert.deepEqual((await repo.listMembers()), before);
     (await repo.updateMember('club', { name: '新名', primaryProfessionId: 1, isInGuild: false, isInClub: false, revision: 1 }));

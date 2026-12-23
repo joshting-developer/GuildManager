@@ -61,22 +61,22 @@ test('video first, battle later: card collection follows the selected UID and su
   assert.equal((await app.request(endpoint, 'POST', {...video, memberUid:'002', requestId:'wrong-id'})).status,409);
   for (let i=0;i<2;i++) assert.equal((await app.request(endpoint, 'POST', video)).status,201);
   assert.equal((await app.repository.listEventVideos(event.id)).total,1);
-  assert.deepEqual(await titles(), ['幫會御用攝影師']);
+  assert.deepEqual(await titles(), ['開機就有戲']);
   const header = BATTLE_COLUMNS.map(([key])=>key).join(',');
   const ids = [];
   for (let i=0;i<3;i++) {
-    const csvText = [header, '長風,血河,0,60,3,100,10,0,200,2,1,0', header, '對手,鐵衣,1,2,3,30,0,0,100,1,0,0'].join('\n');
+    const csvText = [header, '長風,血河,0,60,3,97000000,10,0,200,2,1,0', header, '對手,鐵衣,1,2,3,30,0,0,100,1,0,0'].join('\n');
     const input = {requestId:'card-round-'+i,records:[{filename:'card.csv',csvText,type:'scrimmage',datetime:'2026-12-2'+(i+1),redTeam:'梨花',blueTeam:'對手',winner:'red'}]};
     const save = await admin.request('/battle-records','POST',input);
     const data = await save.json();
     assert.equal(save.status,201,JSON.stringify(data.error));
     ids.push(data.records[0]);
     const unlocked = await titles();
-    assert.ok(unlocked.includes('幫會御用攝影師') && unlocked.includes('做功德的'));
-    assert.equal(unlocked.includes('主管有在看嗎'),i===2);
+    assert.ok(unlocked.includes('開機就有戲') && unlocked.includes('路過順手救世界'));
+    assert.equal(unlocked.includes('這波可以再來一次'),i===2);
   }
   assert.deepEqual((await (await member.request(path.replace('001','002'))).json()).collection,[]);
   assert.equal((await admin.request('/battle-records/'+ids[1].id,'DELETE',{ revision:ids[1].revision })).status,200);
-  assert.ok(!(await titles()).includes('主管有在看嗎'));
-  assert.ok((await titles()).includes('幫會御用攝影師'));
+  assert.ok(!(await titles()).includes('這波可以再來一次'));
+  assert.ok((await titles()).includes('開機就有戲'));
 }));

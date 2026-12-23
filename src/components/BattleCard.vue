@@ -34,7 +34,7 @@ async function load(refresh = false) {
       member.value = recent.member;
       entries.value = recent.entries.slice(0, 10);
     }
-    member.value = { ...member.value, color: result.professionColor };
+    member.value = { ...member.value, color: result.professionColor, activity: result.activity };
     collection.value = result.collection;
     generation.value++;
   } catch (cause) {
