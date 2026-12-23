@@ -32,7 +32,14 @@ const playful = [
 ];
 const hidden = ['打卡比上班勤', '約戰週全勤', '再一局就睡', '天選錦鯉', '數字強迫症'];
 export const videoTitle = '幫會御用攝影師';
+export const streakTitle = '主管有在看嗎';
 export const achievements = [
+  { name: '做功德的', category: '通用', key: 'assist', rule: '單局助攻 ≥ 60 且擊敗為 0',
+    matches: p => p.assist >= 60 && p.kill === 0 },
+  { name: streakTitle, category: '通用', rule: '個人連續 3 局達成「我沒在摸魚」的任一條件' },
+  { name: '此人鍊金術有問題', category: '隱藏', rule: '取得方式保密',
+    matches: p => [p.kill, p.assist, p.seriousInjury].every(Number.isFinite) &&
+      p.kill + p.assist + p.seriousInjury === 100 },
   ...rules.map(([name, category, routes]) => ({
     name, category, routes,
     rule: '單局' + (Object.keys(routes).length > 1 ? '任一項達標即可　' : '') +
@@ -78,11 +85,28 @@ export function attendanceTitles(entries) {
   return found;
 }
 
+// A player can appear on both sides of one internal battle. Count each record once.
+export function hasStreak(rounds) {
+  if (rounds.length < 3) return false;
+  const unique = new Map();
+  for (const r of rounds) {
+    if (r.recordId && (!unique.has(r.recordId) || r.qualified)) unique.set(r.recordId, r);
+  }
+  let run = 0;
+  return [...unique.values()].sort((a,b) => String(a.playedAt).localeCompare(String(b.playedAt))
+    || (a.roundNumber || 0) - (b.roundNumber || 0) || String(a.recordId).localeCompare(String(b.recordId)))
+    .some(r => (run = r.qualified ? run + 1 : 0) >= 3);
+}
+const thresholds = Object.entries(rules.find(([name]) => name === '我沒在摸魚')[2]);
+export const qualifies = player => thresholds.some(([key,n]) => Number.isFinite(player[key]) && player[key] >= n);
+
 export function earnedTitles(entries) {
   const found = attendanceTitles(entries);
   return achievements.map(title => {
     if (title.name === videoTitle) return { ...title, unlocked: false };
-    if (title.category === '隱藏') return { ...title, unlocked: found.has(title.name) };
+    if (title.name === streakTitle) return { ...title, unlocked: entries.length >= 3 &&
+      hasStreak(entries.map(e => ({ ...e, qualified: qualifies(e.player) }))) };
+    if (!title.matches && title.category === '隱藏') return { ...title, unlocked: found.has(title.name) };
     if (title.matches) return { ...title, unlocked: entries.some(e => title.matches(e.player)) };
     if (title.key === 'seriousInjury') return { ...title, unlocked: entries.some(e => e.mostInjuries === true) };
     const key = Object.keys(title.routes).find(k =>
@@ -104,7 +128,7 @@ export function battleCard(entries, collection) {
       const values = entries.filter(e => Number.isFinite(e.player[m.key]));
       const peak = Math.max(...values.map(e => e.player[m.key]));
       const previous = Math.max(...values.filter(e => battleDateLabel(e.playedAt).slice(0,10) < newest).map(e => e.player[m.key]));
-      return { ...m, peak, previous, improved: m.key !== 'seriousInjury' && Number.isFinite(previous) && peak > previous };
+      return { ...m, recorded: new Set(values.filter(e => e.player[m.key] > 0).map(e => e.recordId)).size, peak, previous, improved: m.key !== 'seriousInjury' && Number.isFinite(previous) && peak > previous };
     }), titles,
     period: dates.length ? [...new Set([dates[0], dates.at(-1)])].join(' – ') : '',
   };

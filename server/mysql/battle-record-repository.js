@@ -295,11 +295,11 @@ export function createBattleRecordRepository(db, {
       const memberUid = text(uid, '成員', 64);
       const member = (await db
         .prepare(input.collection === true
-          ? 'SELECT video_award FROM members WHERE uid = ?'
+          ? 'SELECT m.video_award, p.colorcode FROM members m LEFT JOIN professions p ON m.primary_profession_id=p.job_id WHERE m.uid = ?'
           : 'SELECT name, primary_profession AS profession FROM members WHERE uid = ?')
         .get(memberUid));
       if (!member) throw new BattleRecordError('找不到這位成員', 404, 'MEMBER_NOT_FOUND');
-      if (input.collection === true) return readCollection(db, memberUid, member.video_award);
+      if (input.collection === true) return { ...await readCollection(db, memberUid, member.video_award), professionColor: member.colorcode };
       const from = `FROM battle_player_links l
         JOIN battle_player_stats p ON p.record_id=l.record_id AND p.player_index=l.player_index
         JOIN battle_records r ON r.id=l.record_id`;

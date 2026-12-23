@@ -1,6 +1,6 @@
 <script setup>
 import DataLoading from '../components/DataLoading.vue';
-import { computed, onUnmounted, ref, watch } from 'vue';
+import { computed, inject, nextTick, onUnmounted, ref, watch } from 'vue';
 import { createEventVideoClient } from '../api/event-videos.js';
 import { createEventClient } from '../api/events.js';
 import { VIDEO_GROUP_OPTIONS, validateVideoDetails } from '../domain/event-videos.js';
@@ -13,6 +13,12 @@ const props = defineProps({
   professions: { type: Array, default: () => [] },
 });
 const emit = defineEmits(['busy', 'dirty', 'event-refreshed']);
+const battleCardsEnabled = inject('battleCardsEnabled', false);
+const calendarAuth = inject('calendarAuth', null);
+const showCard = inject('showMemberCard', null);
+const recent = inject('recentVideoUpload', null);
+const uploaded = ref(null);
+const successPanel = ref(null);
 const client = createEventVideoClient();
 const eventClient = createEventClient();
 const emptyDraft = () => ({ name: '', professionId: null, firstUrl: '', secondUrl: '', groupName: null, note: '' });
@@ -55,7 +61,9 @@ watch(busy, (value) => emit('busy', value), { flush: 'sync' });
 watch(
   () => JSON.stringify(draft.value),
   () => {
-    emit('dirty', Object.values(draft.value).some(Boolean));
+    const dirty = Object.values(draft.value).some(Boolean);
+    if (dirty) notice.value = '';
+    emit('dirty', dirty);
   },
   { flush: 'sync' },
 );
@@ -113,7 +121,11 @@ async function submit() {
     draft.value = emptyDraft();
     selectedMemberUid.value = null;
     attempt = null;
+    uploaded.value = input.memberUid ? { uid: input.memberUid, name: input.name } : null;
+    if (battleCardsEnabled.value) recent?.rememberUpload(uploaded.value);
     notice.value = '影片連結上傳成功';
+    await nextTick();
+    successPanel.value?.scrollIntoView({ block: 'nearest' });
   } catch (cause) {
     if (!disposed) errors.value = { ...cause.fields, message: cause.message };
   } finally {
@@ -187,7 +199,17 @@ async function submit() {
           >重新載入場次</v-btn
         >
       </v-alert>
-      <v-alert v-if="notice" type="success" variant="tonal" role="status">{{ notice }}</v-alert>
+      <div v-if="notice" ref="successPanel">
+        <v-alert type="success" variant="tonal" role="status">
+          <strong>{{ notice }}</strong>
+          <div v-if="uploaded && battleCardsEnabled && showCard" class="upload-card-action">
+            <span>{{ uploaded.name }} 的戰績名片</span>
+            <v-btn type="button" color="primary" @click="showCard(uploaded.uid)">
+              {{ calendarAuth?.user.value ? '查看個人名片' : '登入查看個人名片' }}
+            </v-btn>
+          </div>
+        </v-alert>
+      </div>
       <DataLoading v-if="busy || reloading" compact :spinner="!busy">{{ busy ? '正在上傳影片連結，請稍候…' : '正在重新載入場次…' }}</DataLoading>
       <v-btn
         type="submit"
@@ -210,6 +232,14 @@ async function submit() {
   grid-template-columns: minmax(0, 1fr);
   gap: 16px;
   padding: 20px 0;
+}
+.upload-card-action {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 16px;
+  margin-top: 8px;
+  overflow-wrap: anywhere;
 }
 .video-fields > .v-btn {
   justify-self: start;

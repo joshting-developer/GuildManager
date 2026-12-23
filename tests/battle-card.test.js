@@ -53,3 +53,78 @@ test('an explicit server collection takes precedence over recent results while a
   const stored = ['閻王退件'];
   assert.deepEqual(battleCard(rows, stored).titles.filter(t => t.unlocked).map(t => t.name), stored);
 });
+
+test('25 collectible titles; new solo and hidden awards need actual stats', () => {
+  assert.equal(new Set(achievements.map(a=>a.name)).size,25);
+  const rows = pair('2026-12-16');
+  rows[0].player = { assist: 60 };
+  assert.ok(!unlocked(rows).includes('做功德的'));
+  rows[0].player.kill = 0;
+  assert.ok(unlocked(rows).includes('做功德的'));
+  rows[1].player = { assist: 86, kill: 10, seriousInjury: 4 };
+  assert.ok(unlocked(rows).includes('此人鍊金術有問題'));
+});
+
+test('streak requires three consecutive distinct rounds regardless of page order', () => {
+  const [a,b] = pair('2026-12-16'), [c] = pair('2026-12-17');
+  const streak = rows => unlocked(rows).includes('主管有在看嗎');
+  assert.ok(streak([c,b,a]));
+  assert.ok(!streak([a,a,b]));
+  assert.ok(!streak([a,{...b,player:{}},c]));
+});
+
+const earned = (name, ...players) => unlocked(players.map((player, i) => ({
+  player, recordId: String(i+1), playedAt: '2026-12-16', type: 'guild_war',
+}))).includes(name);
+
+test('all single-metric routes are inclusive and independent, including both output routes', () => {
+  for (const t of achievements.filter(t => t.routes)) {
+    assert.equal(earned(t.name, {}), false, t.name);
+    for (const [key, threshold] of Object.entries(t.routes)) {
+      assert.equal(earned(t.name, { [key]: threshold-1 }), false, t.name + key);
+      assert.equal(earned(t.name, { [key]: threshold }), true, t.name + key);
+      assert.equal(earned(t.name, { [key]: threshold+1 }), true, t.name + key);
+    }
+  }
+});
+
+test('combined title thresholds cannot be pooled across rounds or inferred from nulls', () => {
+  for (const [name, key, target, other, limit] of [
+    ['拆塔拆到死','buildingDamage',15000000,'seriousInjury',9],
+    ['救不了自己','heal',50000000,'seriousInjury',8],
+    ['盾牌過保固','damageTaken',100000000,'seriousInjury',10],
+    ['順便燒到自己','burnBone',10,'seriousInjury',10],
+    ['傷害打滿人頭零','playerDamage',15000000,'kill',0],
+    ['做功德的','assist',60,'kill',0],
+    ['孟婆查無此人','assist',10,'seriousInjury',0],
+  ]) {
+    assert.ok(earned(name, { [key]:target, [other]:limit }), name);
+    assert.ok(!earned(name, { [key]:target-1, [other]:limit }), name);
+    assert.ok(!earned(name, { [key]:target, [other]:limit ? limit-1 : 1 }), name);
+    assert.ok(!earned(name, { [key]:target, [other]:null }, { [other]:limit }), name);
+  }
+});
+
+test('hidden titles distinguish dates, distinct rounds, missing metrics and exact values', () => {
+  const one = pair('2026-12-16')[0];
+  assert.ok(!unlocked([one,one]).includes('再一局就睡'));
+  assert.ok(unlocked(pair('2026-12-16')).includes('再一局就睡'));
+  assert.ok(!unlocked(pair('2026-12-16')).includes('打卡比上班勤'));
+  assert.ok(unlocked([one,pair('2026-12-17')[0]]).includes('打卡比上班勤'));
+  for (const [name,yes,no] of [['天選錦鯉',27,26],['數字強迫症',111,100]]) {
+    assert.ok(earned(name,{assist:yes}));
+    assert.ok(!earned(name,{assist:no}));
+  }
+  for (const kill of [null,undefined,1]) {
+    assert.ok(!earned('此人鍊金術有問題',{kill,assist:95,seriousInjury:5}));
+  }
+  assert.ok(earned('此人鍊金術有問題',{kill:0,assist:95,seriousInjury:5}));
+});
+
+test('injury leaders are side-specific, tied leaders qualify, zero injuries do not', async () => {
+  const { roundAwards } = await import('../server/mysql/card-collection.js');
+  const proofs = roundAwards([3,3,2,9,0].map((seriousInjury,i) => ({
+    seriousInjury, side:i<3?'red':i===3?'blue':'empty',
+  })));
+  assert.deepEqual(proofs.map(p=>p.leader),[true,true,false,true,false]);
+});
