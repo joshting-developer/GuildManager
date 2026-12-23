@@ -106,11 +106,11 @@ async function applyProduction(database, dbEnv) {
 
   stage = 'Compare live MySQL migration ledger with the isolated rehearsal';
   const current = await migrationFingerprint(database);
-  if (env.DEPLOY_IMAGE) {
+  if (env.DEPLOY_IMAGE || env.BRIDGE_ONLY === 'true') {
     if (current !== baseline || baseline !== target) {
-      throw new ReleaseError('Live migration ledger differs from the schema used to validate the rollback image. Rollback blocked.');
+      throw new ReleaseError('Live migration ledger differs from the schema used for validation. Image-only deployment blocked.');
     }
-    console.log('Rollback image validated against the live migration ledger. No migrations to run.');
+    console.log('Image-only deployment validated against the live migration ledger. No migrations to run.');
     return;
   }
   const status = await migrationStatus(database, mysqlMigrations);
@@ -118,6 +118,9 @@ async function applyProduction(database, dbEnv) {
   if (current === target && status.every(({ state }) => state === 'applied')) {
     console.log('Production MySQL already matches the validated release. No migrations to run.');
     return;
+  }
+  if (baseline === target) {
+    throw new ReleaseError('No migration was validated for this deployment. Refusing to apply pending SQL.');
   }
   if (current !== baseline) {
     throw new ReleaseError('Live migration ledger differs from the deployed-image baseline. Check for an out-of-band or partially completed migration.');

@@ -10,6 +10,11 @@ on:
         required: false
         default: ''
         type: string
+      bridge_only:
+        description: 'Deploy only the tested current app with dual-schema startup. No production migration.'
+        required: false
+        default: false
+        type: boolean
       allow_rollback_incompatible:
         description: 'Accept that the current image cannot restart after a new migration ID is applied'
         required: false
@@ -33,6 +38,7 @@ jobs:
     timeout-minutes: 15
     environment: fly
     outputs:
+      bridge_digest: ${{ steps.bridge.outputs.bridge_digest }}
       baseline_digest: ${{ steps.baseline.outputs.baseline_digest }}
       release_target: ${{ steps.baseline.outputs.release_target }}
       baseline_ledger: ${{ steps.validation.outputs.baseline_ledger }}
@@ -67,8 +73,17 @@ jobs:
         id: validation
         env:
           DEPLOY_IMAGE: ${{ inputs.image || '' }}
+          BRIDGE_ONLY: ${{ inputs.bridge_only || 'false' }}
           ALLOW_ROLLBACK_INCOMPATIBLE: ${{ github.event_name == 'workflow_dispatch' && inputs.allow_rollback_incompatible && 'true' || 'false' }}
         run: bash tools/validate-release-migration.sh
+      - name: Publish the validated bridge image
+        if: inputs.bridge_only
+        id: bridge
+        env:
+          FLY_API_TOKEN: ${{ secrets.FLY_API_TOKEN }}
+          BASELINE_DIGEST: ${{ steps.baseline.outputs.baseline_digest }}
+          RELEASE_TARGET: ${{ steps.baseline.outputs.release_target }}
+        run: python3 tools/fly-release-baseline.py publish-bridge
       - name: Remove private Fly configuration
         if: always()
         run: rm -f fly.toml
@@ -89,7 +104,7 @@ jobs:
           package-manager-cache: false
       - run: npm ci --omit=dev --no-audit --no-fund
       - name: Ensure MySQL backup client is installed
-        if: ${{ !inputs.image }}
+        if: ${{ !inputs.image && !inputs.bridge_only }}
         run: |
           if ! mysqldump --no-defaults --help 2>/dev/null | grep 'ssl-mode' >/dev/null; then
             sudo apt-get update && sudo apt-get install -y mysql-client
@@ -117,6 +132,7 @@ jobs:
           MYSQL_MIGRATION_CONFIG: ${{ secrets.MYSQL_MIGRATION_CONFIG }}
           MIGRATION_BACKUP_CONFIG: ${{ secrets.MIGRATION_BACKUP_CONFIG }}
           BASELINE_LEDGER: ${{ needs.validation-migration.outputs.baseline_ledger }}
+          BRIDGE_ONLY: ${{ inputs.bridge_only || 'false' }}
           TARGET_LEDGER: ${{ needs.validation-migration.outputs.target_ledger }}
           DEPLOY_IMAGE: ${{ inputs.image || '' }}
         run: |
@@ -143,8 +159,10 @@ jobs:
           FLY_DEPLOY_CONFIG: ${{ secrets.FLY_DEPLOY_CONFIG }}
           DEPLOY_IMAGE: ${{ inputs.image || '' }}
         run: python3 tools/prepare-fly-deploy.py
-      - name: Deploy verified commit or explicit rollback digest
+      - name: Deploy verified commit, bridge or rollback digest
         env:
+          BRIDGE_ONLY: ${{ inputs.bridge_only || 'false' }}
+          BRIDGE_DIGEST: ${{ needs.validation-migration.outputs.bridge_digest }}
           FLY_API_TOKEN: ${{ secrets.FLY_API_TOKEN }}
           DEPLOY_IMAGE: ${{ inputs.image || '' }}
           BASELINE_DIGEST: ${{ needs.validation-migration.outputs.baseline_digest }}
@@ -154,7 +172,10 @@ jobs:
           set -euo pipefail
           python3 tools/fly-release-baseline.py check
           args=(--config "$GITHUB_WORKSPACE/fly.toml" --ha=false)
-          if [ -n "$DEPLOY_IMAGE" ]; then
+          if [ "$BRIDGE_ONLY" = true ]; then
+            bridge=$(python3 tools/fly-release-baseline.py bridge-ref)
+            args+=(--image "$bridge")
+          elif [ -n "$DEPLOY_IMAGE" ]; then
             args+=(--image "$DEPLOY_IMAGE")
           else
             args+=(--remote-only --dockerfile "$GITHUB_WORKSPACE/Dockerfile" --image-label "git-${GITHUB_SHA}")

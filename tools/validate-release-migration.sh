@@ -1,6 +1,17 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
+serving=guild-migration-baseline
+if [[ "${BRIDGE_ONLY:-false}" == true ]]; then
+  if [[ -n "$DEPLOY_IMAGE" || "$ALLOW_ROLLBACK_INCOMPATIBLE" == true ]]; then
+    echo '::error title=Conflicting release modes::Select bridge_only alone, without image or allow_rollback_incompatible.'
+    exit 1
+  fi
+  serving=guild-migration-bridge
+  docker build -f tools/migration-bridge.Dockerfile -t "$serving" .
+  docker run --rm -i --network none "$serving" node --input-type=module <tests/bridge-startup.mjs
+fi
+
 work=$(mktemp -d)
 network="guild-migration-$RANDOM-$RANDOM"
 mysql="$network-mysql"
@@ -90,8 +101,8 @@ printf '%s' '{"username":"migration-admin","password":"synthetic-migration-passw
   container --rm -i guild-migration-baseline node server/create-account.js
 stage='Read isolated baseline ledger from runner'
 baseline=$(db fingerprint)
-stage='Verify deployed image before migration'
-start_api "$old" guild-migration-baseline
+stage='Verify serving image before migration'
+start_api "$old" "$serving"
 smoke ready "$old" -
 smoke write "$old" 98765001
 
@@ -113,14 +124,16 @@ if [[ -z "$DEPLOY_IMAGE" ]]; then
   smoke read "$next" 98765002
 
   stage='Validate old image restart after migration'
-  start_api "$restart" guild-migration-baseline
+  start_api "$restart" "$serving"
   if smoke ready "$restart" -; then
     smoke read "$restart" 98765002
+    smoke write "$restart" 98765003
+    smoke read "$next" 98765003
   else
     status=$?
     if [[ "$status" != 42 || "$ALLOW_ROLLBACK_INCOMPATIBLE" != true || "$target" == "$baseline" ]]; then
       if [[ "$status" == 42 ]]; then
-        echo '::error title=Old image cannot restart (MIGRATION_UNKNOWN_VERSION)::A new migration ID prevents restart. Use a restart-compatible release path, or use allow_rollback_incompatible in an approved manual release.'
+        echo '::error title=Old image cannot restart (MIGRATION_UNKNOWN_VERSION)::A new migration ID prevents restart. Run bridge_only on this same commit first, or use allow_rollback_incompatible in an approved manual release.'
       fi
       exit "$status"
     fi
@@ -131,6 +144,14 @@ else
   start_api "$next" guild-migration-rollback
   smoke ready "$next" -
   smoke read "$next" 98765002
+fi
+if [[ "${BRIDGE_ONLY:-false}" == true ]]; then
+  if [[ "$baseline" == "$target" ]]; then
+    echo '::error title=No schema change::A bridge requires a new migration. Use the normal release workflow.'
+    exit 1
+  fi
+  # This run deploys only the bridge. Production must still be on the old schema.
+  target=$baseline
 fi
 printf 'baseline_ledger=%s\ntarget_ledger=%s\n' "$baseline" "$target" >>"$GITHUB_OUTPUT"
 echo 'Isolated migration and API validation completed.'
