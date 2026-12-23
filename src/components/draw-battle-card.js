@@ -1,93 +1,127 @@
 import { cardNumber } from '../domain/battle-card.js';
-export function drawCard(canvas, { member, card, titles, metrics, image, theme, long, quote, collected }) {
-  const train = theme === 'train' || theme === 'shrine';
-  const market = theme === 'market';
-  const [ink, pink, blue, gold, paper] = market
-    ? ['#fff4d6', '#ffdc84', '#ffe9bd', '#ffdf86', '#fff7db']
-    : train
-    ? ['#38192d', '#872e53', '#58304a', '#742038', '#fff2dc']
-    : ['#fff9ff', '#ffb3d3', '#addffa', '#ffdf86', '#090931'];
-  const ctx = canvas.getContext('2d');
-  const height = long ? 960 : 675;
-  canvas.height = height * 2;
-  ctx.setTransform(2, 0, 0, 2, 0, 0);
-  // Extend only the empty sky. The pixel art keeps its original proportions.
-  const scenic = market || theme === 'shrine';
-  const sky = Math.round(image.height * (scenic ? .29 : .5));
-  const horizon = Math.round(image.height * (scenic ? .39 : .5));
-  const topHeight = scenic ? 196 : 338;
-  const bottomHeight = scenic ? (!long || titles.length > 7 ? 354 : 412) : 338;
-  ctx.drawImage(image, 0, 0, image.width, sky, 0, 0, 540, topHeight);
-  if (scenic || long) ctx.drawImage(image, 0, sky, image.width, Math.max(1, horizon - sky),
-    0, topHeight - 1, 540, height - bottomHeight - topHeight + 2);
-  ctx.drawImage(image, 0, horizon, image.width, image.height - horizon, 0, height - bottomHeight, 540, bottomHeight);
-  if (train || market) ctx.translate(0, -24);
-  function label(text, x, y, size, width, color = ink, align = 'center', weight = 600) {
-    ctx.font = weight + ' ' + size + 'px monospace';
-    ctx.textAlign = align;
-    ctx.fillStyle = color;
-    ctx.fillText(text, x, y, width);
+export { prepareArt } from './card-art.js';
+export const MAX_CARD_TITLES = 3;
+
+export function drawCard(canvas, {member,card,titles,metrics,image,theme,long,quote,collected}) {
+  const cat=theme==='cats', h=long?960:675;
+  const {art,accent,ink,lacquer,tint}=image;
+  canvas.height=h*2;
+  const c=canvas.getContext('2d');
+  c.setTransform(2,0,0,2,0,0);
+  const paper='#fff8e6', navy='#171933', gold='#ffd37e', line='#747797';
+  const face=cat?'monospace':'"Songti TC","Noto Serif CJK TC",serif';
+  const title=titles[0] || '江湖新秀';
+  const extras=titles.slice(1,MAX_CARD_TITLES);
+  const rect=(x,y,w,height,color)=>{ c.fillStyle=color;c.fillRect(x,y,w,height); };
+  function text(str,x,y,size,width,color=cat?paper:ink,align='center',weight=650){
+    c.font=weight+' '+size+'px '+face;c.textAlign=align;c.textBaseline='middle';
+    c.fillStyle=color;c.fillText(str,x,y,width);
   }
-  function section(text, y) {
-    ctx.fillStyle = train ? '#a46179' : '#54476e';
-    ctx.fillRect(46,y-8,143,1);
-    ctx.fillRect(351,y-8,143,1);
-    label(text,270,y,19,144,pink);
-  }
-  const top = long ? 14 : 0;
-  label('劍 映 梨 花 ♛', 270, 89 + top, 20, 225, pink);
-  label(member.name, 270, 146 + top, 48, 444);
-  label(member.profession || '江湖客', 270, 178 + top, 21, 300, blue);
-  const main = titles[0] || '江湖新秀';
-  const width = main.length * 26 + 44;
-  if (train || market) {
-    for (const sign of [-1, 1]) {
-      const x = 270 + sign * (width / 2 + 5);
-      ctx.fillStyle = '#a54965';
-      for (let step = 0; step < 4; step++)
-        ctx.fillRect(x + sign * step * 6, 202 + top + step * 4, sign * 6, 32 - step * 8);
-      label('✦', x + sign * 9, 223 + top, 15, 16, paper);
+  function frame(x,y,w,height,edge=paper,fill=navy){
+    for(const [d,color] of [[0,edge],[3,fill]]){
+      rect(x+6,y+d,w-12,height-2*d,color);
+      rect(x+d,y+6,w-2*d,height-12,color);
     }
   }
-  ctx.fillStyle = market ? '#912641' : pink;
-  ctx.fillRect(270 - width / 2, 197 + top, width, 42);
-  ctx.fillRect(265 - width / 2, 202 + top, width + 10, 32);
-  label(main, 270, 226 + top, 25, width - 18, paper);
-  label('「' + quote + '」',270, 274 + top,21,464,gold);
-  const extras = titles.slice(1,long ? 12 : 5);
-  const cols = long ? 3 : 2;
-  extras.forEach((name, i) => {
-    const row = Math.floor(i / cols);
-    const columns = Math.min(cols, extras.length - row * cols);
-    const x = 270 + (i % cols - (columns - 1) / 2) * (long ? 155 : 198);
-    label(name, x, (long ? 337 : 309) + row * (long ? 32 : 26), 18, long ? 146 : 190, blue);
-  });
-  if (scenic && !long) ctx.translate(0, -42 + Math.min(2, Math.ceil(extras.length / 2)) * 12);
-  if (scenic && long && titles.length > 7) ctx.translate(0, -18);
-  const y = long ? 370 + Math.ceil(extras.length / cols) * 27 : 368;
-  if (long) {
-    section('戰 場 足 跡',y);
-    label(card.battleCount + ' 局   ·   已收集 ' + collected + ' 個稱號',270,y+40,23,460);
+  function totals(y){
+    if(!metrics.length) return text('尚無已關聯的戰績',270,y+43,21,400);
+    metrics.forEach((m,i)=>{
+      const x=270+(i-(metrics.length-1)/2)*154;
+      if(i)rect(x-77,y+10,1,64,lacquer);
+      text(m.label,x,y+20,18,136);
+      text(cardNumber(m.total),x,y+57,30,134,lacquer);
+    });
   }
-  const totals = long ? y + 91 : y;
-  if (!card.battleCount) {
-    label('尚無已關聯的戰績', 270, totals, 21, 444);
+  function records(y) {
+    const tone=cat?accent:lacquer;
+    text('單 局 紀 錄',270,y,19,180,tone);
+    for (const x of [57,348]) rect(x,y,135,1,cat?line:tone);
+    metrics.forEach((m,i)=>{
+      const at=y+42+37*i;
+      text(m.label,58,at,20,172,cat?paper:ink,'left');
+      const value=(m.improved?cardNumber(m.previous)+' → ':'')+cardNumber(m.peak);
+      text(value,482,at,22,240,cat?gold:lacquer,'right');
+    });
+    if(!metrics.length) text('尚無單局紀錄',270,y+77,19,390,tone);
+  }
+  const period=card.period ? card.battleCount+' 局  ·  '+card.period : '尚無已關聯的戰績';
+  if(cat){
+    rect(0,0,540,h,'#0e1027');
+    frame(9,9,522,h-18,paper);
+    frame(16,16,508,h-32,line);
+    frame(32,32,207,207,accent);
+    c.drawImage(art,38,38,195,195);
+    text('劍映梨花 ♛',266,67,25,225,paper,'left');
+    text(member.name,264,129,49,229,paper,'left');
+    text('♥ ♥ ♥',490,190,22,94,'#ff859b','right');
+    frame(261,166,122,46,accent);
+    text(member.profession || '江湖客',322,190,22,103,accent);
+    frame(34,253,472,66,gold,'#254953');
+    text(title,270,287,32,354);
+    for(const x of [72,468])text('✦',x,287,23,28,gold);
+    extras.forEach((t,i)=>{
+      const x=270+(i-(extras.length-1)/2)*239;
+      frame(x-113,333,226,44,line);
+      text(t,x,355,20,206);
+    });
+    const offset=extras.length?0:-26;
+    frame(34,391+offset,472,(long?140:132)-offset,line,'#202445');
+    const bars=['#ff819a','#72dfba','#ffcd73'];
+    metrics.forEach((m,i)=>{
+      const y=(long?461:457)+offset/2+(i-(metrics.length-1)/2)*39;
+      text(m.label,52,y,19,128,paper,'left');
+      text(cardNumber(m.total),284,y,22,99,gold,'right');
+      // Compare the share of battles with a positive contribution, never unlike units.
+      const n=10;
+      for(let j=0;j<n;j++)rect(307+j*181/n,y-8,181/n-3,16,j<Math.round(n*m.recorded/card.battleCount)?bars[i]:'#444a68');
+    });
+    if(!metrics.length)text('尚無已關聯的戰績',270,454,21,400);
+    text('累積戰績  ·  色格顯示數值大於 0 的局數占比',270,long?553:539,15,454,accent);
+    if(long){
+      records(598);
+      text('已收集 '+collected+' 個稱號',270,766,18,425,accent);
+    }
+    frame(34,h-123,472,61,paper);
+    text('「'+quote+'」',262,h-94,21,403);
+    text('▼',479,h-92,15,18,gold);
+    text(period,270,h-41,15,464,accent);
     return;
   }
-  section('累 積 戰 績',totals);
-  metrics.forEach((m,i) => {
-    const x = 270 + (i - (metrics.length - 1) / 2) * 158;
-    label(m.label,x,totals+34,18,147);
-    label(cardNumber(m.total),x,totals+72,29,148,gold);
+
+  rect(0,0,540,h,ink);
+  // Stretch the quiet fabric between the bow and the lower embroidered edge.
+  const panel=long?579:507;
+  c.drawImage(art,0,0,624,176,0,0,540,152);
+  c.drawImage(art,0,176,624,201,0,152,540,panel-152-215);
+  c.drawImage(art,0,377,624,249,0,panel-215,540,215);
+  text('劍 映 梨 花 ♛',270,119,20,220,lacquer);
+  text(member.name,270,174,51,295);
+  text('❖  '+(member.profession||'江湖客')+'  ❖',270,219,20,191,lacquer);
+  const center=long?298:284;
+  const half=Math.min(185,Math.max(129,Array.from(title).length*16+46));
+  // Sewn nameplate and two smaller horizontal charms.
+  frame(270-half,center-34,2*half,68,'#b18a44',lacquer);
+  frame(276-half,center-28,2*half-12,56,'#edcf87',lacquer);
+  for(const x of [296-half,244+half])text('✦',x,center,17,17,gold);
+  text(title,270,center,29,half*2-70,paper);
+  const sub=long?361:354;
+  extras.forEach((name,i)=>{
+    const x=long?270+(i-(extras.length-1)/2)*186:278;
+    const y=sub+(long?0:i*53);
+    frame(x-87,y-21,174,42,lacquer,paper);
+    text(name,x,y,19,162,ink);
   });
-  const best = totals + (long ? 128 : 103);
-  const highlights = long ? metrics : [metrics.find(m=>m.improved) || metrics[0]].filter(Boolean);
-  section(long ? '單 局 紀 錄' : highlights.some(m=>m.improved) ? '個 人 突 破' : '單 局 最 佳',best);
-  highlights.forEach((m,i) => {
-    const row = best + 36 + i * 37;
-    label(m.label,49,row,20,187,ink,'left');
-    label(m.improved ? cardNumber(m.previous) + ' → ' + cardNumber(m.peak) : cardNumber(m.peak),
-      491,row,22,252,m.improved ? gold : blue,'right');
-  });
-  label((long ? '' : card.battleCount + ' 局  ·  ') + card.period,270,scenic ? best + 31 + highlights.length * 37 : height-135,16,445,ink);
+  frame(412,panel-110,65,65,'#ad3e31',paper);
+  text('劍映',444,panel-90,22,53,'#ad3e31');
+  text('梨花',444,panel-64,22,53,'#ad3e31');
+  if(long) {
+    text('已收集 '+collected+' 個稱號',285,extras.length?451:422,18,194,lacquer);
+    text('✧    ❖    ✧',285,extras.length?490:464,17,144,lacquer);
+  }
+  rect(0,panel,540,h-panel,tint);
+  rect(0,panel,540,48,lacquer);
+  text('「'+quote+'」',270,panel+24,21,478,paper);
+  totals(panel+(long?73:52));
+  if(long) records(panel+201);
+  text(period,270,h-(long?31:21),16,465,ink);
 }

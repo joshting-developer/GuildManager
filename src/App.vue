@@ -228,6 +228,39 @@ const loginOpen = ref(false);
 const loginError = ref('');
 const authNotice = ref('');
 provide('calendarAuth', { user, loading: authLoading });
+const RecentBattleCard = defineAsyncComponent(() => import('./components/BattleCard.vue'));
+const activeCardUid = ref(null);
+let afterLoginCard = null;
+// A shared member login does not identify a character. Keep only this tab's latest upload.
+const recentUpload = ref(null);
+const recentKey = 'battle-card:last-upload';
+try {
+  const cached = JSON.parse(sessionStorage.getItem(recentKey));
+  if (typeof cached?.uid === 'string' && typeof cached.name === 'string') recentUpload.value = cached;
+} catch { /* Storage may be blocked. */ }
+function rememberUpload(value) {
+  recentUpload.value = value;
+  try {
+    if (value) sessionStorage.setItem(recentKey, JSON.stringify(value));
+    else sessionStorage.removeItem(recentKey);
+  } catch { /* Tab memory is enough. */ }
+}
+provide('recentVideoUpload', { recentUpload, rememberUpload });
+provide('showMemberCard', uid => {
+  if (!uid || !battleCardsEnabled.value) return;
+  if (canReadBattles.value) activeCardUid.value = uid;
+  else {
+    openLogin();
+    afterLoginCard = uid;
+  }
+});
+watch(loginOpen, open => { if (!open) afterLoginCard = null; });
+watch(canReadBattles, allowed => {
+  if (!allowed) {
+    activeCardUid.value = null;
+    rememberUpload(null);
+  }
+});
 let expiryTimer;
 let disposed = false;
 let loginOrigin;
@@ -270,6 +303,7 @@ function returnHome() {
   window.history.replaceState(null, '', `${window.location.pathname}${window.location.search}#/`);
 }
 function openLogin(page = 'home', recordId = null) {
+  afterLoginCard = null;
   requestedPage.value = page;
   requestedDetailId = recordId;
   loginOrigin = document.activeElement;
@@ -397,6 +431,10 @@ async function login(input) {
     authError.value = '';
     authNotice.value = '';
     loginOpen.value = false;
+    if (afterLoginCard && canReadBattles.value && battleCardsEnabled.value) {
+      activeCardUid.value = afterLoginCard;
+      return;
+    }
     if (['battle-records', 'member-records'].includes(requestedPage.value) && requestedDetailId) {
       window.location.hash = `/${requestedPage.value}/${encodeURIComponent(requestedDetailId)}`;
     } else
@@ -676,6 +714,8 @@ function skipToMain() {
         ><span>每一次集結，都有跡可循。</span>
       </footer>
     </main>
+    <RecentBattleCard v-if="activeCardUid && canReadBattles && battleCardsEnabled"
+      :key="activeCardUid" :uid="activeCardUid" from-list @close="activeCardUid = null" />
     <LoginDialog
       v-model="loginOpen"
       :busy="authBusy"

@@ -1,5 +1,5 @@
 import { calculateAwards } from '../card-features.js';
-import { videoTitle, earnedTitles, attendanceTitles } from '../../src/domain/battle-card.js';
+import { hasStreak, qualifies, streakTitle, videoTitle, earnedTitles, attendanceTitles } from '../../src/domain/battle-card.js';
 
 // Persist one proof per player in the same transaction as its source round.
 // Member corrections use the existing UID links; deleting a round removes only its proofs.
@@ -14,7 +14,7 @@ export function roundAwards(players) {
 }
 
 export async function readCollection(db, uid, videoAward) {
-  const rows = await db.prepare(`SELECT r.id, r.played_at, r.battle_type, r.our_side, r.is_internal,
+  const rows = await db.prepare(`SELECT r.id, r.round_number, r.played_at, r.battle_type, r.our_side, r.is_internal,
     p.card_awards, IF(p.card_awards IS NULL,p.player_json,NULL) AS legacy_player,
     CASE WHEN p.card_awards IS NULL AND r.is_internal=0 AND r.our_side IS NOT NULL
       AND JSON_VALUE(p.player_json, '$.seriousInjury' RETURNING UNSIGNED)>0
@@ -32,19 +32,25 @@ export async function readCollection(db, uid, videoAward) {
   if (videoAward === 1 || (videoAward === 2 && calculateAwards)) names.add(videoTitle);
   const legacy = [];
   const days = [];
+  const rounds = [];
   for (const row of rows) {
-    const info = { recordId: row.id, playedAt: row.played_at, type: row.battle_type };
+    const info = { recordId: row.id, playedAt: row.played_at, type: row.battle_type, roundNumber: row.round_number };
     if (row.card_awards == null) {
-      legacy.push({ ...info, player: JSON.parse(row.legacy_player), mostInjuries: !!Number(row.legacy_peak) });
+      const player = JSON.parse(row.legacy_player);
+      info.qualified = qualifies(player);
+      legacy.push({ ...info, player, mostInjuries: !!Number(row.legacy_peak) });
     } else {
       const proof = JSON.parse(row.card_awards);
+      info.qualified = proof.names.includes('我沒在摸魚');
       for (const name of proof.names) names.add(name);
       if (!Number(row.is_internal) && row.our_side && proof.side === row.our_side && proof.leader)
         names.add('奈何橋月票');
     }
+    rounds.push(info);
     if (info.type === 'scrimmage') days.push(info);
   }
-  if (legacy.length) for (const t of earnedTitles(legacy)) if (t.unlocked) names.add(t.name);
+  if (legacy.length) for (const t of earnedTitles(legacy)) if (t.unlocked && t.name !== streakTitle) names.add(t.name);
+  if (hasStreak(rounds)) names.add(streakTitle);
   for (const name of attendanceTitles(days)) names.add(name);
   return { collection: [...names] };
 }

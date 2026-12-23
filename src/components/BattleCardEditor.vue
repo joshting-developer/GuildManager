@@ -2,14 +2,12 @@
 import { computed, ref, watchPostEffect, watch } from 'vue';
 import { battleCard } from '../domain/battle-card.js';
 import { cardQuote } from '../domain/card-quotes.js';
-import shrineUrl from '../assets/card-shrine.jpg';
-import marketUrl from '../assets/card-market.jpg';
-import trainUrl from '../assets/card-train.jpg';
-import catsUrl from '../assets/card-cats.jpg';
-import { drawCard } from './draw-battle-card.js';
+import shrineUrl from '../assets/card-shrine.webp';
+import { portraitUrl } from './card-art.js';
+import { prepareArt, drawCard, MAX_CARD_TITLES } from './draw-battle-card.js';
 
-const props = defineProps({ entries: Array, member: Object, uid: String, fromList: Boolean, collection: Array });
-const emit = defineEmits(['close']);
+const props = defineProps({ entries: Array, member: Object, uid: String, fromList: Boolean, collection: Array, refreshing: Boolean, refreshError: String });
+const emit = defineEmits(['close', 'refresh']);
 const canvas = ref(null);
 const card = battleCard(props.entries, props.collection);
 const unlocked = card.titles.filter(t => t.unlocked);
@@ -19,17 +17,16 @@ const message = ref('');
 let saved;
 try { saved = JSON.parse(localStorage.getItem(key)); } catch { /* Private browsing */ }
 const themes = {
-  train: { label: '海邊小火車', url: trainUrl },
-  cats: { label: '像素小貓', url: catsUrl },
-  shrine: { label: '櫻花神社', url: shrineUrl },
-  market: { label: '江湖夜市', url: marketUrl },
+  cats: { label: '職業小貓', url: portraitUrl(props.member) },
+  shrine: { label: '職業御守', url: shrineUrl },
 };
-const theme = ref(Object.hasOwn(themes, saved?.theme) ? saved.theme : 'train');
+const theme = ref(Object.hasOwn(themes, saved?.theme) ? saved.theme : 'cats');
 const long = ref(saved?.long !== false);
 const customQuote = ref(typeof saved?.quote === 'string' ? saved.quote.slice(0, 24) : '');
 const titles = ref(Array.isArray(saved?.titles)
-  ? [...new Set(saved.titles)].filter(n => unlocked.some(t => t.name === n)).slice(0, 12) : []);
-const suggested = unlocked.find(t => !t.playful);
+  ? [...new Set(saved.titles)].filter(n => unlocked.some(t => t.name === n)).slice(0, MAX_CARD_TITLES) : []);
+const suggested = unlocked.find(t => !t.playful && !['通用','隱藏'].includes(t.category))
+  || unlocked.find(t => !t.playful);
 if (!Array.isArray(saved?.titles) && suggested) titles.value = [suggested.name];
 const keys = ref([...new Set([
   ...(Array.isArray(saved?.keys) ? saved.keys : []),
@@ -39,10 +36,10 @@ const metrics = computed(() => keys.value.map(k => card.metrics.find(m => m.key 
 
 function toggleTitle(name) {
   if (titles.value.includes(name)) titles.value = titles.value.filter(t => t !== name);
-  else if (titles.value.length < 12) titles.value = [...titles.value, name];
+  else if (titles.value.length < MAX_CARD_TITLES) titles.value = [...titles.value, name];
 }
 function makeMain(name) {
-  titles.value = [name, ...titles.value.filter(t => t !== name)].slice(0, 12);
+  titles.value = [name, ...titles.value.filter(t => t !== name)].slice(0, MAX_CARD_TITLES);
 }
 watch([titles, keys, long, customQuote, theme], () => {
   message.value = '';
@@ -51,10 +48,12 @@ watch([titles, keys, long, customQuote, theme], () => {
   } catch { message.value = '這台裝置無法保留設定，仍可下載。'; }
 }, { deep: true });
 const background = ref(null);
+const art = new Map();
 watch(theme, (style, _, cleanup) => {
-  background.value = null;
+  background.value = art.get(style) || null;
+  if (background.value) return;
   const image = new Image();
-  image.onload = () => { background.value = image; };
+  image.onload = () => { background.value = prepareArt(image, style, props.member); art.set(style, background.value); };
   image.onerror = () => { message.value = '底圖載入失敗，請切換樣式重試。'; };
   cleanup(() => { image.onload = image.onerror = null; });
   image.src = themes[style].url;
@@ -85,8 +84,10 @@ function download() {
     <v-card class="card-editor">
       <header>
         <h2 id="card-title">戰績名片</h2>
+        <v-btn v-if="fromList" variant="tonal" size="small" color="primary" :loading="refreshing" @click="emit('refresh')">更新戰績</v-btn>
         <v-btn variant="text" @click="emit('close')">關閉</v-btn>
       </header>
+      <v-alert v-if="refreshError" density="compact" type="error" variant="tonal">{{ refreshError }}</v-alert>
       <div class="studio">
         <div class="preview">
           <canvas ref="canvas" width="1080" height="1350" :aria-label="member.name + ' 的戰績名片'" role="img" />
@@ -106,13 +107,13 @@ function download() {
           <v-text-field v-model="customQuote" label="名片留言" class="mt-4" density="compact" variant="outlined"
             maxlength="24" counter="24" :placeholder="cardQuote(titles[0])" persistent-placeholder
             hint="留白使用主稱號評語，只保存在此裝置" persistent-hint />
-          <p v-if="!long">精簡版展示前 5 個稱號和 1 項紀錄。</p>
+          <p v-if="!long">精簡版展示 1 項單局紀錄。</p>
           <h3>歷來收藏 · {{ unlocked.length }} 個稱號</h3>
-          <p>可跨類別選擇，最多 12 個。第一個為主稱號。</p>
+          <p>已選 {{ titles.length }} / {{ MAX_CARD_TITLES }} · 1 個主稱號、2 個副稱號。<span v-if="titles.length >= MAX_CARD_TITLES">點選已選稱號即可取消。</span></p>
           <div v-for="group in categories" :key="group" class="choices">
             <small style="align-self:center">{{ group }}</small>
             <button v-for="t in unlocked.filter(item => item.category === group)" :key="t.name"
-              :aria-pressed="titles.includes(t.name)" :disabled="titles.length === 12 && !titles.includes(t.name)"
+              :aria-pressed="titles.includes(t.name)" :disabled="titles.length >= MAX_CARD_TITLES && !titles.includes(t.name)"
               @click="toggleTitle(t.name)">{{ titles[0] === t.name ? '★ ' : '' }}{{ t.name }}{{ t.playful ? ' · 自嘲' : '' }}</button>
           </div>
           <label v-if="titles.length > 1">主稱號
