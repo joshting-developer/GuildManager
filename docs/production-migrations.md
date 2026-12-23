@@ -22,6 +22,19 @@ GitHub Actions 的 [Deploy workflow](../.github/workflows/deploy.yml) 依序執�
 
 舊版可以在 migration 後繼續服務，仍可能在重啟時因為遇到新的 migration ID 而以 `MIGRATION_UNKNOWN_VERSION` 停止。預設在隔離驗證攔下，包含 Tag 觸發的發布。
 
+### 先部署過渡映像
+
+舊版因新增 migration ID 無法重啟時，對同一份待發布 commit 分兩次執行。先確認變更與舊程式相容。若會刪除舊程式依賴的欄位，先拆分 migration。
+
+1. 在 GitHub Actions 手動執行 `Deploy`，只勾選 `bridge_only`。`image` 留空，`allow_rollback_incompatible` 保持關閉。這一步會部署到正式站，須先取得部署授權。
+2. 工作流程從目前 Fly 映像建立過渡映像，保留舊版應用程式與 migration CLI，僅替換 API 啟動時的版本檢查。舊清單必須是候選清單的完整前綴。只接受完整舊版或完整新版的遷移紀錄，遇到未知版本、checksum 不符、步驟未完成或中間版本都會停止。這項檢查依據 `schema_migrations`，不會比對每個實體欄位。
+3. 隔離 MySQL 驗證升級前、升級後與重啟後的讀寫，並確認候選版能讀到過渡版的寫入。成功後記下 `Validated bridge digest`。這次 `Migrate` 只核對正式庫仍在舊版，不執行備份或寫入。部署使用剛驗證的過渡映像 digest。
+4. 確認過渡部署的 HTTPS 檢查通過，再對同一個 commit 打 Tag，或手動執行不帶選項的 `Deploy`。一般發布會重新取得已上線的過渡映像並驗證，通過後才備份、遷移與部署新版。若新版已上線，需回退時使用 `registry.fly.io/<app>@sha256:<digest>` 指向過渡映像，保留新版 schema。原始舊映像依然無法在新版 schema 啟動。
+
+若隔離驗證失敗，先修正相容性問題。不要刪除遷移紀錄或修改已執行的 SQL。
+
+### 例外發布與回退
+
 若已安排發布窗口，維護者可在手動執行 `Deploy` 時明確勾選 `allow_rollback_incompatible`，接受當前映像在 migration 後無法重啟或直接回退。只有舊版重啟回報 `MIGRATION_UNKNOWN_VERSION` 且隔離 migration 確實推進時才套用這個選項。舊版持續運作、新版讀取、備份及正式 migration 檢查都須通過。
 
 手動填入 `image` 回退時，指定映像必須先在隔離的目前 schema 通過啟動和資料讀取，再確認正式版本紀錄一致。映像回退不會還原 MySQL。如果 Fly 部署失敗而 migration 已成功，先檢查 Fly 與 schema，再決定重試相同版本或採用相容映像。若出現 `MIGRATION_INCOMPLETE`，先核對 `schema_migrations.completed_steps` 和實際 schema。MySQL DDL 可能已提交，盲目重跑或更改版本紀錄可能讓資料狀態更難判斷。參見 [MySQL 隱含提交說明](https://dev.mysql.com/doc/refman/8.4/en/implicit-commit.html)。
