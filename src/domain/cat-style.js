@@ -1,7 +1,7 @@
 // Only non-video titles count toward the frame collection.
 export const frames = [
   { name:'原框', count:0 },
-  { name:'金玉', count:3 },
+  { name:'秋日楓葉', count:3 },
   { name:'櫻花', count:5 },
   { name:'雲端月兔', count:7 },
   { name:'錦鯉逐浪', count:10 },

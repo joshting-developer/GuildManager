@@ -33,7 +33,7 @@ const current = computed(() => groups.find(g => g.name === selected.value));
       </button>
     </header>
     <div v-show="expanded">
-      <p>{{ seasonStart.replaceAll('-', '/') }} 起計算。全職業共用 25 個稱號，影片徽章另計。</p>
+      <p>25 個稱號與 4 個影片徽章皆從 {{ seasonStart.replaceAll('-', '/') }} 起統計。影片分享部數按月計算。</p>
       <details>
         <summary>我的職業怎麼拿牌？</summary>
         <label>出戰職業

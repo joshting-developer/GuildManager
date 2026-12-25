@@ -28,7 +28,7 @@ const group = ref(categories[0]);
 const tab = ref('造型');
 
 const canShowAttendance = Number.isFinite(props.member.activity?.attended) && Number.isFinite(props.member.activity?.leaves);
-const look = ref({ frame: frames.find(f => f.available && f.name === saved?.portraitLook?.frame)?.name || '原框' });
+const look = ref({ frame: frames.find(f => f.available && f.name === (saved?.portraitLook?.frame === '金玉' ? '秋日楓葉' : saved?.portraitLook?.frame))?.name || '原框' });
 function paintPortrait(el, source) {
   if (!el || !source || el.painted === source.art) return;
   el.painted = source.art;
@@ -233,12 +233,12 @@ function download() {
             hint="留白使用主稱號評語，只保存在此裝置" persistent-hint />
           </div>
           <div v-else-if="tab === '稱號'">
-            <h3>名片稱號 <small>點副稱號可升為主稱號</small></h3>
+            <h3>名片稱號 <small>已選 {{ titles.length }} / 3</small></h3>
             <div class="slots">
               <div v-for="(label,i) in ['主稱號','副稱號 1','副稱號 2']" :key="label">
-                <small>{{ label }}</small>
-                <button v-if="titles[i]" @click="makeMain(titles[i])">{{ titles[i] }}</button>
-                <span v-else>未選擇</span>
+                <strong>{{ label }}</strong>
+                <span :class="{ empty: !titles[i] }">{{ titles[i] || '從下方收藏選擇' }}</span>
+                <button v-if="i && titles[i]" class="promote" @click="makeMain(titles[i])">設為主稱號</button>
                 <button v-if="titles[i]" class="remove" :aria-label="'移除' + titles[i]" @click="toggleTitle(titles[i])">×</button>
               </div>
             </div>
@@ -256,7 +256,7 @@ function download() {
                 <small>{{ t.rule }}</small>
               </button>
             </div>
-            <small>自 {{ seasonStart.replaceAll('-', '/') }} 起統計，影片徽章另計。</small>
+            <small>稱號與影片徽章皆自 {{ seasonStart.replaceAll('-', '/') }} 起統計。影片徽章按月計算，不計入 25 個稱號。</small>
           </div>
           <div v-else>
           <p>{{ fromList ? '最近' : '已選' }} {{ entries.length }} 筆戰績。完整名片會列出各項單局最佳與局次，重傷取最少次數。</p>
@@ -308,11 +308,14 @@ function download() {
 .dressing small {min-width:32px}
 .borders small,.library small,.attendance small {display:block;margin-top:3px}
 h3 small {font-weight:400;font-size:12px;margin-left:6px}
-.slots div,.attendance {border-radius:10px;padding:10px;background:rgba(var(--v-theme-primary),.07);position:relative}
-.slots div:first-child {box-shadow:inset 0 0 0 1px #cda044}
-.slots span,.slots button {display:block;font-size:13px;margin-top:8px;text-align:left}
-.slots span {opacity:.6}
-.slots .remove {position:absolute;top:0;right:0;padding:2px 7px;margin:0;font-size:20px}
+.controls .slots {display:flex;flex-direction:column;gap:6px}
+.slots div {display:flex;gap:8px;align-items:center;min-height:46px;padding:5px 9px;border-radius:10px;background:rgba(var(--v-theme-primary),.06);font-size:13px;flex-wrap:wrap}
+.slots div:first-child {background:#cda04417;box-shadow:inset 0 0 0 1px #cda04488}
+.slots strong {font-size:12px;min-width:50px}
+.slots span {flex:1;min-width:76px;font-weight:600}
+.slots .empty {opacity:.65;font-weight:400}
+.slots .promote {color:rgb(var(--v-theme-primary));font-size:12px;padding:6px 2px}
+.slots .remove {width:30px;height:32px;font-size:20px}
 .library {margin-bottom:12px}
 .library button {width:100%;text-align:left}
 .library span {display:flex;justify-content:space-between;font-weight:600}

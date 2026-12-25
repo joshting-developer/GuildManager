@@ -24,38 +24,21 @@ export function drawFrame(c, name) {
     c.drawImage(sheet,tile%2*w,Math.floor(tile/2)*h,w,h,0,0,224,224);
     return;
   }
-  const [edge, light, dark] = name==='金玉' ? ['#efae48','#fff3a5','#824120'] : ['#f291b5','#fff3ee','#843257'];
+  if(name!=='秋日楓葉') return;
   c.save();
-  c.translate(112,112);
-  const shape = (d, color, stroke=dark) => {
-    const p = new Path2D(d);
-    c.fillStyle=color; c.fill(p);
-    if(stroke) { c.strokeStyle=stroke; c.lineWidth=2; c.stroke(p); }
-  };
-  for(let i=0;i<4;i++) {
-    c.save();
-    c.translate(-112,-112);
-    shape('M11 11H213V18H11Z',edge);
-    c.fillStyle=light; c.fillRect(24,12,176,2);
-    if(name==='金玉') {
-      shape('M6 6H48V14H34V24H24V34H14V48H6Z',light);
-      shape('M5 17L17 5L29 17L17 29Z','#13aa97');
-      shape('M10 17L17 10L21 14L14 20Z','#b3fff1',null);
-      shape('M88 12L112 5L136 12L112 21Z',light);
-      shape('M104 12L112 7L120 12L112 18Z','#13aa97');
-    } else if(name==='櫻花') {
-      shape('M9 52Q16 5 66 9Q28 17 9 52Z','#784351');
-      shape('M25 21Q36 3 50 5Q45 17 25 21Z','#94d9b2');
-      for (const [x,y,s] of [[18,19,1],[47,14,.6],[15,46,.47]]) {
-        c.save(); c.translate(x,y); c.scale(s,s);
-        for(let k=0;k<5;k++){
-          shape('M0 2Q-13 -8 -4 -16L0 -13L4 -16Q13 -8 0 2Z',light,edge);
-          c.rotate(Math.PI*2/5);
-        }
-        c.fillStyle='#f6b348'; c.fillRect(-4,-4,8,8); c.restore();
-      }
-    }
-    c.restore(); c.rotate(Math.PI/2);
+  c.lineJoin='round';
+  for(const [inset,color,width] of [[11,'#69332a',7],[10,'#ffd799',2],[15,'#d67d38',1]]) {
+    c.strokeStyle=color;c.lineWidth=width;
+    c.strokeRect(inset,inset,224-2*inset,224-2*inset);
+  }
+  const leaf=new Path2D('M0 -19L4 -10L8 -13L6 -3L15 -9L14 -4L20 -4L13 4L16 7L2 9L1 17H-1L-2 9L-16 7L-13 4L-20 -4L-14 -4L-15 -9L-6 -3L-8 -13L-4 -10Z');
+  for(const [x,y,angle,size] of [[16,48,-1,.64],[52,12,.6,.5],[33,18,.27,.8],[16,18,-.4,.85],[195,207,2,.85],[208,171,1,.48],[205,190,1.6,.83],[153,210,-.6,.45],[16,208,.5,.55],[209,14,2,.52]]) {
+    c.save(); c.translate(x,y);c.rotate(angle);c.scale(size,size);
+    const g=c.createLinearGradient(-8,-15,8,10);
+    g.addColorStop(0,'#ffdc77');g.addColorStop(.45,size>.7?'#e95126':'#ff9b2b');g.addColorStop(1,'#97243a');
+    c.fillStyle=g;c.strokeStyle='#632031';c.lineWidth=1.8;c.fill(leaf);c.stroke(leaf);
+    c.strokeStyle='#ffdc91';c.lineWidth=1.1;c.stroke(new Path2D('M0 14V-14M-12 -3L0 6L12 -3'));
+    c.restore();
   }
   c.restore();
 }
