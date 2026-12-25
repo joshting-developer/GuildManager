@@ -10,21 +10,20 @@ export function cardNumber(value) {
 export const seasonStart = '2026-12-16';
 export const taipeiDay = value => battleDateLabel(value).slice(0, 10).replaceAll('/', '-');
 
-// Initial benchmarks from two scrimmages. Damage and healing in the CSV use raw units.
+// Raw CSV units, ordered by 80 / 90 / 100 points.
 export const benchmarks = {
-  素問: { heal: 130000000, revive: 13 },
-  九靈: { burnBone: 80, playerDamage: 64000000 },
-  碎夢: { playerDamage: 68000000, killSpring: 7 },
-  潮光: { buildingDamage: 53000000, revive: 14, playerDamage: 41000000 },
-  鐵衣: { damageTaken: 220000000, buildingDamage: 14000000 },
-  龍吟: { buildingDamage: 70000000, playerDamage: 70000000 },
-  滄瀾: { buildingDamage: 50000000, playerDamage: 55000000 },
-  血河: { playerDamage: 97000000, killSpring: 7 },
-  神相: { playerDamage: 115000000, killSpring: 7 },
-  玄機: { playerDamage: 93000000, killSpring: 7 },
-  天問: { playerDamage: 65000000, killSpring: 6 },
-  破鐵衣: { playerDamage: 65000000, buildingDamage: 45000000 },
-  其他: { playerDamage: 75000000, heal: 130000000, buildingDamage: 55000000, damageTaken: 210000000 },
+  素問: { heal: [7000e4,11050e4,13000e4], revive: [6,12,13] },
+  九靈: { burnBone: [28,41,48], playerDamage: [4200e4,6035e4,7100e4] },
+  碎夢: { totalKills: [14,22,25], playerDamage: [3500e4,4760e4,5600e4] },
+  潮光: { buildingDamage: [1500e4,2465e4,2900e4], playerDamage: [2000e4,3740e4,4400e4], revive: [10,12,14] },
+  鐵衣: { damageTaken: [13000e4,18700e4,22000e4], buildingDamage: [850e4,1190e4,1400e4], assist: [70,90,105] },
+  龍吟: { buildingDamage: [3500e4,4675e4,5500e4], playerDamage: [4000e4,5525e4,6500e4] },
+  滄瀾: { buildingDamage: [2200e4,3655e4,4300e4], playerDamage: [3000e4,4165e4,4900e4] },
+  血河: { totalKills: [12,18,21], playerDamage: [5500e4,7990e4,9400e4] },
+  神相: { totalKills: [11,18,21], playerDamage: [6500e4,7700e4,8300e4] },
+  玄機: { totalKills: [14,21,24], playerDamage: [5300e4,7140e4,8400e4] },
+  其他: { playerDamage: [6000e4,6750e4,7500e4], heal: [10400e4,11700e4,13000e4],
+    buildingDamage: [4400e4,4950e4,5500e4], damageTaken: [16800e4,18900e4,21000e4] },
 };
 function routesFor(player) {
   const name = player.profession?.trim();
@@ -32,41 +31,48 @@ function routesFor(player) {
   return Object.hasOwn(benchmarks, job) ? benchmarks[job] : benchmarks.其他;
 }
 const sharedScale = {
-  ...benchmarks.其他, kill: 20, assist: 180, resource: 300, seriousInjury: 15,
+  kill: 20, assist: 180, resource: 300, seriousInjury: 15,
   revive: 14, burnBone: 80, killSpring: 7,
 };
 export function meterRatio(entries, key) {
   const ratios = entries.filter(e => Number.isFinite(e.player[key])).map(({ player }) =>
-    player[key] / (routesFor(player)[key] ?? sharedScale[key]));
+    player[key] / (routesFor(player)[key]?.[2] ?? benchmarks.其他[key]?.[2] ?? sharedScale[key]));
   if (!ratios.length) return 0;
   return Math.min(1, ratios.reduce((a,b) => a + b, 0) / ratios.length / 1.25);
 }
 export function performanceScore(player) {
-  const routes = routesFor(player);
-  return Math.max(0, ...Object.entries(routes).map(([key, target]) =>
-    Number.isFinite(player[key]) ? Math.floor(player[key] * 100 / target) : 0));
+  return Math.max(0, ...Object.entries(routesFor(player)).map(([key, [bronze, silver, gold]]) => {
+    const value = key === 'totalKills'
+      ? (Number.isFinite(player.kill) ? player.kill + (player.killSpring ?? 0) : null)
+      : player[key];
+    if (!Number.isFinite(value)) return 0;
+    if (value >= gold) return Math.floor(value * 100 / gold);
+    if (value >= silver) return 90 + Math.floor((value - silver) * 10 / (gold - silver));
+    if (value >= bronze) return 80 + Math.floor((value - bronze) * 10 / (silver - bronze));
+    return Math.floor(value * 80 / bronze);
+  }));
 }
-export const videoBadges = ['開機就有戲','剪輯師來不及了','幫會御用攝影師','江湖院線包場'].map((name, i) => {
+export const videoBadges = ['開機就有戲','剪輯師來不及了','這波我有錄','幫戰紀錄片導演'].map((name, i) => {
   const count = [1, 3, 5, 10][i];
   return { name, count, grade: ['銅','銀','銀','金'][i], category: '影片徽章', rule: '單月分享 ' + count + ' 部不同影片' };
 });
 const milestones = [
-  [80, '銅牌', ['路過順手救世界','指揮說這波可以','團隊專屬吉祥物','幫會固定班底','出勤自帶板凳']],
-  [90, '銀牌', ['對面開始點名','對面請求暫停','語音突然安靜','戰報字體要加粗','戰術板上都是我']],
-  [100, '金牌', ['這波請剪精華','對面開會研究我','全場最佳背景音','幫主親自遞茶','江湖禁止複製貼上']],
+  [80, '銅牌', ['路過順手救世界','指揮說這波可以','團隊專屬吉祥物','幫會固定班底','加班沒給錢']],
+  [90, '銀牌', ['對面開始點名','對面請求暫停','今天我扛 KPI','我其實有點強','戰術板上都是我']],
+  [100, '金牌', ['這波請剪精華','對面開會研究我','沒我你們怎麼辦','幫主親自遞茶','建議查一下這個人']],
 ];
 const special = [
-  ['集合點有我座位', '出戰滿 10 局', a => a.length >= 10],
-  ['幫會門禁刷臉通過', '出戰滿 30 局', a => a.length >= 30],
-  ['江湖鬧鐘響了', '在 5 個不同日期達到 80 分', a => days(a, 80) >= 5],
-  ['比更新公告還準時', '在 10 個不同日期達到 80 分', a => days(a, 80) >= 10],
-  ['巔峰有我專屬車位', '在 5 個不同日期達到 100 分', a => days(a, 100) >= 5],
+  ['我沒在摸魚', '累積出戰 10 局', a => a.length >= 10],
+  ['我住在幫會', '累積出戰 30 局', a => a.length >= 30],
+  ['打卡比上班勤', '累積 5 天拿到銅牌以上', a => days(a, 80) >= 5],
+  ['比更新公告還準時', '累積 10 天拿到銅牌以上', a => days(a, 80) >= 10],
+  ['強不是一天造成的', '累積 5 天拿到金牌', a => days(a, 100) >= 5],
 ];
 const secrets = [
   ['這波可以再來一次', '連續 3 局達到 80 分', a => streak(a, 80, 3)],
-  ['手感申請續杯', '連續 5 局達到 80 分', a => streak(a, 80, 5)],
+  ['今天手感有鬼', '連續 5 局達到 80 分', a => streak(a, 80, 5)],
   ['買一場送一場', '同一天有 2 局達到 90 分', a => repeatedDays(a, 90) >= 1],
-  ['梅開二度又二度', '有 3 天各有至少 2 局達到 90 分', a => repeatedDays(a, 90) >= 3],
+  ['再一局就睡', '有 3 天各有至少 2 局達到 90 分', a => repeatedDays(a, 90) >= 3],
   ['對面懷疑是重播', '連續 3 局達到 100 分', a => streak(a, 100, 3)],
 ];
 function days(a, score) {
@@ -87,7 +93,7 @@ export const achievements = [
     return { name, category, grade: {80:'銅',90:'銀',100:'金'}[score], rule: '累計 ' + count + ' 局達到 ' + score + ' 分',
       matches: a => a.filter(r => r.score >= score).length >= count };
   })),
-  ...special.map(([name, rule, matches], i) => ({ name, grade: ['銅','銀','銅','銀','金'][i], category: '征程', rule, matches })),
+  ...special.map(([name, rule, matches], i) => ({ name, grade: ['銅','銀','銅','銀','金'][i], category: '出勤紀錄', rule, matches })),
   ...secrets.map(([name, reveal, matches], i) => ({ name, grade: ['銅','銀','銅','銀','金'][i], category: '隱藏', rule: '取得方式保密', reveal, matches })),
 ];
 export function earnedTitles(entries) {
@@ -115,13 +121,21 @@ export function battleCard(entries, collection) {
     ...t, unlocked: collection.includes(t.name),
     rule: collection.includes(t.name) && t.reveal ? t.reveal : t.rule,
   }));
-  const newest = dates.at(-1);
+
   return {
     battleCount, metrics: metrics.filter(m => m.total != null).map(m => {
       const values = entries.filter(e => Number.isFinite(e.player[m.key]));
-      const peak = Math.max(...values.map(e => e.player[m.key]));
-      const previous = Math.max(...values.filter(e => battleDateLabel(e.playedAt).slice(0,10) < newest).map(e => e.player[m.key]));
-      return { ...m, ratio: meterRatio(values, m.key), peak, previous, improved: m.key !== 'seriousInjury' && Number.isFinite(previous) && peak > previous };
+      const lower = m.key === 'seriousInjury';
+      const best = values.reduce((a,b) => {
+        const diff = b.player[m.key] - a.player[m.key];
+        if (diff) return (lower ? diff < 0 : diff > 0) ? b : a;
+        const day = taipeiDay(b.playedAt).localeCompare(taipeiDay(a.playedAt));
+        return (day || (b.roundNumber || 0) - (a.roundNumber || 0)) > 0 ? b : a;
+      });
+      const date = battleDateLabel(best.playedAt).slice(0,10);
+      const round = best.roundNumber ? ' 第' + best.roundNumber + '局' : '';
+      return { ...m, ratio: meterRatio(values, m.key), peak:best.player[m.key], lower,
+        bestAt: (date === '—' ? '' : date) + round };
     }), titles,
     period: dates.length ? [...new Set([dates[0], dates.at(-1)])].join(' – ') : '',
   };
