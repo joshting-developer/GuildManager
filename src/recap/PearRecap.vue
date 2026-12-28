@@ -127,22 +127,61 @@ function move(delta) {
   progress.value = 0;
   if (next === chapters.length - 1) playing.value = false;
 }
-function open() {
+const intro = ref();
+const picker = ref();
+const soundtrack = ref();
+const soundError = ref('');
+const muted = ref(false);
+const trackUrl = ref('');
+function stopMusic() {
+  const audio = soundtrack.value;
+  audio?.pause();
+  audio?.removeAttribute('src');
+  if (trackUrl.value) URL.revokeObjectURL(trackUrl.value);
+  trackUrl.value = '';
+  if (picker.value) picker.value.value = '';
+}
+function closeAlbum() {
+  playing.value = false;
+  stopMusic();
+}
+function playTrack() {
+  const url = trackUrl.value;
+  if (!url) return;
+  soundtrack.value.play().catch(() => {
+    if (url !== trackUrl.value || !playing.value) return;
+    soundError.value = '音檔無法播放，已改為靜音觀看。';
+    stopMusic();
+  });
+}
+function open(file) {
+  intro.value.close();
+  stopMusic();
+  soundError.value = '';
+  muted.value = false;
+  if (file) {
+    trackUrl.value = URL.createObjectURL(file);
+    soundtrack.value.src = trackUrl.value;
+    soundtrack.value.volume = 0.2;
+  }
   index.value = 0;
   progress.value = 0;
   album.value.showModal();
   playing.value = !calm;
+  if (playing.value) playTrack();
 }
 function toggle() {
   if (index.value === chapters.length - 1) {
     index.value = 0;
+    if (trackUrl.value) soundtrack.value.currentTime = 0;
     progress.value = 0;
   }
   playing.value = !playing.value;
+  if (playing.value) playTrack();
 }
 watch(playing, (active) => {
   clearInterval(storyTimer);
-  if (!active) return;
+  if (!active) { soundtrack.value?.pause(); return; }
   lastTime = performance.now();
   storyTimer = setInterval(() => {
     const now = performance.now();
@@ -167,6 +206,7 @@ onMounted(() => {
   timer = setInterval(tick, 250);
 });
 onUnmounted(() => {
+  stopMusic();
   observer?.disconnect();
   clearInterval(timer);
   clearInterval(storyTimer);
@@ -203,7 +243,7 @@ onUnmounted(() => {
       </div>
       <div v-else class="greet">{{ left || '新年快樂' }}</div>
       <div class="actions">
-        <button @click="open">回顧 2026　↗</button>
+        <button @click="intro.showModal()">回顧 2026　↗</button>
         <button v-if="!left" @click="readLetter">波波的信</button>
         <button v-else @click="launch(0.26, 0.31)">放煙火</button>
         <button v-if="preview || left > 10 || !left" @click="simulate">
@@ -272,10 +312,20 @@ onUnmounted(() => {
       <button class="finish" @click="letter.close()">收起這封信</button>
     </div>
   </dialog>
+  <dialog ref="intro" class="sound-intro" aria-labelledby="sound-title">
+    <button class="sound-dismiss" aria-label="取消觀看" @click="intro.close()">✕</button>
+    <small>劍映梨花　·　2026</small>
+    <h2 id="sound-title">開始前，先確認音量</h2>
+    <p>戴耳機的朋友，請先調低裝置音量。你可以靜音觀看，也可以選一首自己的歌陪你回顧。</p>
+    <button class="silent-start" autofocus @click="open()">靜音觀看</button>
+    <button class="choose-track" @click="picker.click()">選擇本機音檔並觀看</button>
+    <input ref="picker" type="file" hidden accept="audio/*" @change="picker.files[0] && open(picker.files[0])" />
+    <small>音檔只在你的裝置播放，不會上傳。部分手機音量由系統控制。</small>
+  </dialog>
   <dialog
     ref="album"
     aria-label="劍映梨花年度回顧"
-    @close="playing = false"
+    @close="closeAlbum"
     @keydown.left.prevent="move(-1)"
     @keydown.right.prevent="move(1)"
     @click.self="album.close()"
@@ -300,7 +350,10 @@ onUnmounted(() => {
           ></i>
         </div>
         <div class="tools">
-          <span>劍映梨花♛　/　2026</span
+          <audio ref="soundtrack" :muted="muted" loop></audio>
+          <span v-if="soundError" role="status">{{ soundError }}</span>
+          <span v-else>劍映梨花♛　/　2026</span>
+          <button v-if="trackUrl" @click="muted = !muted">{{ muted ? '開聲' : '靜音' }}</button
           ><button @click="toggle">
             {{
               index === lastIndex ? '重播' : playing ? '暫停' : '播放'
@@ -361,6 +414,13 @@ onUnmounted(() => {
   </dialog>
 </template>
 <style scoped>
+dialog.sound-intro { width:min(92vw,420px);padding:30px 25px;border-radius:22px;border:1px solid #efce8f66;background:linear-gradient(145deg,#21395a,#101a2b);color:#fff9ec }
+.sound-intro h2 {margin:12px 0;font-size:22px}
+.sound-intro p,.sound-intro small {display:block;line-height:1.7;color:#d7e3f2}
+.sound-intro small:first-of-type {color:#f6d395;letter-spacing:2px}
+.sound-dismiss {position:absolute;right:10px;top:10px}
+.sound-intro .silent-start,.sound-intro .choose-track {display:block;width:100%;border-radius:12px;padding:12px;margin:14px 0;border:1px solid #ecc88688}
+.sound-intro .silent-start {background:#ffe2ac;color:#201b14;font-weight:700}
 .pear,
 dialog {
   font-family: 'PingFang TC', 'Microsoft JhengHei', sans-serif;
