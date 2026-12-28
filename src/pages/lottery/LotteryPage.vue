@@ -14,8 +14,9 @@ import { createMemberClient } from '../../api/members.js';
 import { LOTTERY_MAX_PLAYERS, LOTTERY_MAX_PRIZES, lotteryRunners } from '../../domain/lottery.js';
 import { shuffle } from '../../domain/lottery-race.js';
 import { LOTTERY_MODES } from './modes.js';
+import './wheel.css';
 
-const christmas = inject('christmas', null);
+const props = defineProps({ canManage: Boolean });
 const client = createLotteryClient();
 const memberClient = createMemberClient();
 const MODE_STORAGE_KEY = 'guild-lottery-mode';
@@ -71,6 +72,7 @@ const unregister = registerGuard?.(
 const mode = computed(
   () => LOTTERY_MODES.find((item) => item.key === modeKey.value) || LOTTERY_MODES[0],
 );
+const wheel = computed(() => mode.value.key === 'wheel');
 const prizes = computed(() => board.value?.prizes || []);
 const remainingPrizes = computed(() => prizes.value.filter((prize) => !prize.winner).length);
 const drawnCount = computed(() => prizes.value.length - remainingPrizes.value);
@@ -195,7 +197,7 @@ function showResult(winner, prize, outcome) {
     confetti.value = [];
     return;
   }
-  const colors = christmas?.value ? ['#fff1ba', '#d6a443', '#f6c75f', '#ecc577'] : ['#1d4ed8', '#b91c1c', '#047857', '#b45309', '#9932cc', '#00bfff'];
+  const colors = wheel.value ? ['#fff1ba', '#d6a443', '#f6c75f', '#ecc577'] : ['#1d4ed8', '#b91c1c', '#047857', '#b45309', '#9932cc', '#00bfff'];
   confetti.value = Array.from({ length: 90 }, (_value, index) => ({
     id: `${Date.now()}-${index}`,
     left: `${Math.random() * 100}vw`,
@@ -216,7 +218,7 @@ function finish() {
 }
 
 function openEditor() {
-  if (busy.value || !board.value) return;
+  if (!props.canManage || busy.value || !board.value) return;
   editorOrigin = document.activeElement;
   playersText.value = board.value.players.join('\n');
   prizesText.value = board.value.prizes.map((prize) => prize.name).join('\n');
@@ -342,7 +344,7 @@ onUnmounted(() => {
         <h2>獎品</h2>
         <span class="lottery-muted">剩 {{ remainingPrizes }} / {{ prizes.length }}</span>
       </div>
-      <div class="lottery-actions">
+      <div v-if="canManage" class="lottery-actions">
         <v-btn
           variant="outlined"
           :prepend-icon="mdiPencilOutline"
@@ -360,7 +362,7 @@ onUnmounted(() => {
         >
       </div>
       <p v-if="!prizes.length" class="lottery-state">
-        尚無獎品，請按「編輯名單」加入參加人員與獎品。
+        {{ canManage ? '尚無獎品，請按「編輯名單」加入參加人員與獎品。' : '尚無獎品，請等管理者設定名單。' }}
       </p>
       <ol v-else class="prize-list" aria-label="獎品清單">
         <li v-for="(prize, index) in prizes" :key="prize.id">
@@ -382,7 +384,7 @@ onUnmounted(() => {
       </ol>
     </v-card>
 
-    <v-card class="lottery-card lottery-stage" :class="{ 'lottery-live': live }">
+    <v-card class="lottery-card lottery-stage" :class="{ 'lottery-live': live, 'winter-stage': wheel }">
       <div v-if="!live" class="mode-picker" role="radiogroup" aria-label="抽獎玩法">
         <button
           v-for="item in LOTTERY_MODES"
@@ -398,7 +400,7 @@ onUnmounted(() => {
           <span class="mode-emoji" aria-hidden="true">{{ item.emoji }}</span>
           <span class="mode-text">
             <strong>{{ item.title }}</strong>
-            <span>{{ christmas && item.key === 'wheel' ? '聖誕老人駕著雪橇，送來一份驚喜' : item.description }}</span>
+            <span>{{ item.description }}</span>
           </span>
         </button>
       </div>
@@ -423,7 +425,7 @@ onUnmounted(() => {
             :loading="drawing"
             :disabled="!canStart"
             @click="start"
-            >{{ christmas && mode.key === 'wheel' ? '出發送禮' : mode.start }}</v-btn
+            >{{ mode.start }}</v-btn
           >
         </div>
         <p class="commentary" aria-live="off">{{ commentary }}</p>
@@ -432,7 +434,7 @@ onUnmounted(() => {
         所有參加人員都已經中獎了
       </p>
       <p v-else-if="!board.players.length" class="lottery-state">
-        尚無參加人員，請按「編輯名單」加入。
+        {{ canManage ? '尚無參加人員，請按「編輯名單」加入。' : '尚無參加人員，請等管理者設定名單。' }}
       </p>
       <component
         :is="mode.component"
@@ -447,7 +449,7 @@ onUnmounted(() => {
     </v-card>
   </div>
 
-  <div class="confetti-layer" aria-hidden="true">
+  <div class="confetti-layer" :class="{ 'winter-confetti': wheel }" aria-hidden="true">
     <span
       v-for="piece in confetti"
       :key="piece.id"
@@ -462,21 +464,15 @@ onUnmounted(() => {
   </div>
 
   <v-dialog v-model="resultOpen" persistent max-width="640" aria-labelledby="lottery-result-title">
-    <v-card class="result-card">
-      <p id="lottery-result-title" class="result-label">{{ christmas ? '✦ 聖誕禮物送達 ✦' : '🏆 冠軍' }}</p>
+    <v-card class="result-card" :class="{ 'winter-result': wheel }">
+      <p id="lottery-result-title" class="result-label">{{ wheel ? '✦ 聖誕禮物送達 ✦' : '🏆 冠軍' }}</p>
       <p class="result-name">{{ result?.winner }}</p>
       <p class="result-prize">
         抽中 <strong>{{ result?.prize }}</strong>
       </p>
       <p v-if="result?.twist" class="fair-notice" role="note">
         <span class="fair-badge">⚖️ 公平聲明</span>
-        <template v-if="christmas">抽獎結果已在雪橇出發前由系統決定並保存，轉盤動畫不會改變得獎者。</template>
-        <template v-else>
-        我真的沒改程式碼，也沒偷調權重，<br />
-        得獎者是系統亂數抽的，每個人機率一模一樣，<br />
-        指針會變長、會彎、會斷，那是指針自己的問題，<br />
-        跟我無關，有意見請找指針，恭喜中獎的朋友！
-        </template>
+        抽獎結果已在雪橇出發前由系統決定並保存，轉盤動畫不會改變得獎者。
       </p>
       <v-btn color="primary" size="large" @click="finish">請大家恭喜他！</v-btn>
     </v-card>

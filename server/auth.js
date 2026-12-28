@@ -22,6 +22,13 @@ function battleReadRequest(request) {
       /^\/members\/[^/]+\/battle-records$/.test(request.path))
   );
 }
+// Members may join the shared draw; editing the lists and clearing winners stay with managers.
+function lotteryMemberRequest(request) {
+  return (
+    (request.method === 'GET' && request.path === '/lottery') ||
+    (request.method === 'POST' && request.path === '/lottery/draws')
+  );
+}
 function memberManagementRequest(request) {
   if (request.path === '/members') return ['GET', 'POST'].includes(request.method);
   if (['/members/import', '/members/import/preview'].includes(request.path))
@@ -140,13 +147,14 @@ export function installAuth(app, repository, { discordOAuth, origin, now = Date.
       request.path !== '/calendar/members' &&
       !/^\/inner-power\/(?:members|(?:attack\/)?members\/[^/]+\/configs(?:\/[^/]+)?)$/i.test(request.path) &&
       !battleReadRequest(request) &&
+      !lotteryMemberRequest(request) &&
       !memberManagementRequest(request)
     )
       return next(
         new AuthError(
           403,
           'MANAGEMENT_REQUIRED',
-          'member 登入可使用行事曆、成員清單與戰績閱覽，其他管理操作需要管理者帳號',
+          'member 登入可使用行事曆、成員清單、戰績閱覽與抽獎，其他管理操作需要管理者帳號',
         ),
       );
     // Express matches routes without case sensitivity; the authorization guard must agree.

@@ -976,7 +976,7 @@ onMounted(() => {
   load();
   window.addEventListener('beforeunload', beforeUnload);
 });
-const christmas = inject('christmas', null);
+const recapActive = inject('recapActive', null);
 const exportStyle = ref('auto');
 async function downloadLineupImage() {
   if (
@@ -1004,9 +1004,9 @@ async function downloadLineupImage() {
   error.value = '';
   try {
     const options = {
-      christmas: exportStyle.value === 'auto'
-        ? Boolean(christmas?.value)
-        : exportStyle.value === 'christmas',
+      newYear: exportStyle.value === 'auto'
+        ? Boolean(recapActive?.value)
+        : Boolean(recapActive?.value) && exportStyle.value === 'newyear',
     };
     const blob = await lineupJpeg(data, options);
     if (disposed) return;

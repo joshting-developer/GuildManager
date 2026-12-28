@@ -1,3 +1,4 @@
+import { resetCardAwards } from './migrations/0019-reset-card-awards.js';
 import { discordOAuthSettings } from './migrations/0018-discord-oauth-settings.js';
 import { discordLogin } from './migrations/0017-discord-login.js';
 import { cardSeason } from './migrations/0016-card-season.js';
@@ -21,4 +22,4 @@ import { attendance } from './migrations/0005-attendance.js';
 
 import { eventVideoMoves } from './migrations/0007-event-video-moves.js';
 
-export const mysqlMigrations = [initialSchema, repositoryLock, fileMetadata, fileStaging, attendance, battlePlayerStats, eventVideoMoves, professionManagement, lineupOb, discordSettings, memberEditAudit, dropMemberUpdatedBy, innerPowerConfigs, attackInnerPowerConfigs, cardAwards, cardSeason, discordLogin, discordOAuthSettings];
+export const mysqlMigrations = [initialSchema, repositoryLock, fileMetadata, fileStaging, attendance, battlePlayerStats, eventVideoMoves, professionManagement, lineupOb, discordSettings, memberEditAudit, dropMemberUpdatedBy, innerPowerConfigs, attackInnerPowerConfigs, cardAwards, cardSeason, discordLogin, discordOAuthSettings, resetCardAwards];

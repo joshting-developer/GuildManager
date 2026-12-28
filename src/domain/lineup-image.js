@@ -44,6 +44,27 @@ const PALETTES = {
   },
 };
 
+// 新年版：沿用各佈景的配色，只把底色、格線與標題換成紅金暖色，表格文字對比不變。
+const NEW_YEAR_PALETTES = {
+  light: { background: '#fdf3e7', grid: '#e9cfa6', note: '#fdf8f0', title: '#9c1f26' },
+  sepia: { background: '#f6e8d0', grid: '#dcbf8c', title: '#8f2320' },
+  dark: { background: '#141a30', grid: '#5a4530', title: '#f3cf7f' },
+};
+const NEW_YEAR_BANNER = 190;
+// 羊年諧音，每場活動固定抽一句：不同場次會不同，同一場重複下載則相同。
+const NEW_YEAR_LINES = [
+  '2027 羊羊得意 · 一路贏到咩咩叫',
+  '2027 羊眉吐氣 · 今天也要羊羊得意',
+  '2027 三羊開泰 · 我們開打',
+  '2027 喜氣羊羊 · 打完一起吃羊肉爐',
+  '2027 羊羊灑灑 · 贏得漂亮',
+];
+export function newYearLine({ date, title }) {
+  let value = 0;
+  for (const char of `${date}${title}`) value = (value * 31 + char.codePointAt(0)) >>> 0;
+  return NEW_YEAR_LINES[value % NEW_YEAR_LINES.length];
+}
+
 // Resolve the same live names and selected professions as the board; archives use snapshots.
 export function lineupImageData({ event, teams, members, professions, duties, snapshots, status, ob, theme = 'light' }) {
   const date = event.dates[0];
@@ -226,19 +247,23 @@ function measureGroup(context, group) {
   };
 }
 
-export async function lineupJpeg(data, { christmas = false } = {}) {
-  const garland = christmas ? new Image() : null;
-  if (garland) {
-    garland.src = new URL('../garland.svg', import.meta.url).href;
-    await garland.decode();
-  }
-  const top = christmas ? 64 : 0;
-  const footer = christmas ? 42 : 0;
+async function loadImage(url) {
+  const image = new Image();
+  image.src = url;
+  await image.decode();
+  return image;
+}
+
+export async function lineupJpeg(data, { newYear = false } = {}) {
+  const banner = newYear ? await loadImage(new URL('../newyear-banner.webp', import.meta.url).href) : null;
+  const top = newYear ? NEW_YEAR_BANNER + 8 : 0;
+  const footer = newYear ? 50 : 0;
   await document.fonts?.ready;
   const canvas = document.createElement('canvas');
   const context = canvas.getContext('2d');
   if (!context) throw new Error('瀏覽器無法產生圖片, 請換用支援 Canvas 的瀏覽器');
-  const palette = PALETTES[data.theme] || PALETTES.light;
+  const theme = PALETTES[data.theme] ? data.theme : 'light';
+  const palette = { ...PALETTES[theme], ...(newYear ? NEW_YEAR_PALETTES[theme] : {}) };
   // Balance the side reservations so the battle title stays at the canvas centre.
   font(context, 24);
   const dateWidth = context.measureText(data.dateLabel || data.date).width;
@@ -269,12 +294,15 @@ export async function lineupJpeg(data, { christmas = false } = {}) {
   context.scale(EXPORT_SCALE, EXPORT_SCALE);
   context.fillStyle = palette.background;
   context.fillRect(0, 0, WIDTH, height);
-  if (christmas) {
-    context.strokeStyle = '#c69e52';
-    context.lineWidth = 3;
-    context.strokeRect(5, 5, WIDTH - 10, height - 10);
-    for (let x = 0; x < WIDTH; x += 500) context.drawImage(garland, x, 5, 500, 58);
-    text(context, ['✦    M E R R Y   C H R I S T M A S    ✦'], WIDTH / 2, height - footer, 22, palette.title, 600, 'center');
+  if (newYear) {
+    context.drawImage(banner, 0, 0, WIDTH, NEW_YEAR_BANNER);
+    context.strokeStyle = '#b3262c';
+    context.lineWidth = 8;
+    context.strokeRect(4, 4, WIDTH - 8, height - 8);
+    context.strokeStyle = '#e2b659';
+    context.lineWidth = 2;
+    context.strokeRect(10, 10, WIDTH - 20, height - 20);
+    text(context, [`🐑    ${newYearLine(data)}    🐑`], WIDTH / 2, height - footer + 6, 24, palette.title, 600, 'center');
     context.translate(0, top);
   }
   text(context, heading, WIDTH / 2, MARGIN, TITLE_SIZE, palette.title, 600, 'center');
@@ -346,10 +374,10 @@ export async function lineupJpeg(data, { christmas = false } = {}) {
     canvas.height = 0;
   }
 }
-export function lineupImageFilename(data, { christmas = false } = {}) {
+export function lineupImageFilename(data, { newYear = false } = {}) {
   const title = data.title
     .replace(/[<>:"/\\|?*\u0000-\u001f\u007f]/g, '_')
     .trim()
     .slice(0, 80);
-  return `${data.date}_${title}_戰場排表${christmas ? '_聖誕' : ''}.jpg`;
+  return `${data.date}_${title}_戰場排表${newYear ? '_新年' : ''}.jpg`;
 }

@@ -49,7 +49,7 @@ test('lottery draws once per prize, survives restart, excludes winners and reset
   }
 });
 
-test('lottery HTTP API is limited to admin/manager sessions with CSRF', async () => {
+test('lottery HTTP API requires a signed-in session with CSRF and reserves list edits for managers', async () => {
   const repo = await createTestRepository({ });
   const admin = await (await repo.createAccount({ username: 'admin', password: 'admin-password-123' }));
   await (await repo.setMemberToken(admin.id, { password: 'Member123', revision: 0 }));
@@ -74,8 +74,14 @@ test('lottery HTTP API is limited to admin/manager sessions with CSRF', async ()
       });
   try {
     assert.equal((await fetch(`${base}/api/lottery`)).status, 401);
-    assert.equal((await as(memberSession)('/api/lottery')).status, 403);
+    assert.equal((await as(memberSession)('/api/lottery')).status, 200);
     const body = JSON.stringify({ players: ['甲'], prizes: ['一獎'], revision: 0 });
+    const memberEdit = await as(memberSession)('/api/lottery', {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json' },
+      body,
+    });
+    assert.equal(memberEdit.status, 403);
     const noCsrf = await as(adminSession, false)('/api/lottery', {
       method: 'PATCH',
       headers: { 'Content-Type': 'application/json' },
