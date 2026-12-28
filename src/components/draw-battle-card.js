@@ -1,4 +1,4 @@
-import { drawCat } from './cat-portrait.js';
+import { drawFrame } from './cat-portrait.js';
 import { cardNumber } from '../domain/battle-card.js';
 export { prepareArt } from './card-art.js';
 export const MAX_CARD_TITLES = 3;
@@ -9,7 +9,7 @@ const medals = {
   金: { edge:'#f6bc47', shine:'#fff2a8', base:'#674219', depth:'#39200f', rank:3 },
 };
 
-export function drawCard(canvas, {member,card,titles,metrics,image,theme,long,quote,collected,look}) {
+export function drawCard(canvas, {member,card,titles,metrics,image,theme,long,quote,collected,look,foot=[],bestMetrics=metrics}) {
   const cat=theme==='cats', h=long?960:675;
   const {art,accent,ink,lacquer,tint}=image;
   canvas.height=h*2;
@@ -79,7 +79,7 @@ export function drawCard(canvas, {member,card,titles,metrics,image,theme,long,qu
     text(title,270,y,cat?32:29,width-96,m.shine);
   }
   function totals(y){
-    if(!metrics.length) return text('尚無已關聯的戰績',270,y+43,21,400);
+    if(!metrics.length) return;
     metrics.forEach((m,i)=>{
       const x=270+(i-(metrics.length-1)/2)*154;
       if(i)rect(x-77,y+10,1,64,lacquer);
@@ -88,28 +88,33 @@ export function drawCard(canvas, {member,card,titles,metrics,image,theme,long,qu
     });
   }
   function records(y) {
+    if (!bestMetrics.length) return;
     const tone=cat?accent:lacquer;
-    text('單 局 紀 錄',270,y,19,180,tone);
-    for (const x of [57,348]) rect(x,y,135,1,cat?line:tone);
-    metrics.forEach((m,i)=>{
+    text('所選戰績 · 單局最佳',270,y,19,202,tone);
+    for (const x of [57,382]) rect(x,y,101,1,cat?line:tone);
+    bestMetrics.forEach((m,i)=>{
       const at=y+42+37*i;
-      text(m.label,58,at,20,172,cat?paper:ink,'left');
-      const value=m.improved ? '前高 '+cardNumber(m.previous)+'　新高 '+cardNumber(m.peak) : '最高 '+cardNumber(m.peak);
-      text(value,482,at,20,280,cat?gold:lacquer,'right');
+      text(m.lower ? '最少重傷' : m.label,52,at,19,132,cat?paper:ink,'left');
+      text(m.bestAt,277,at,16,174,tone);
+      text(cardNumber(m.peak),488,at,21,115,cat?gold:lacquer,'right');
     });
-    if(!metrics.length) text('尚無單局紀錄',270,y+77,19,390,tone);
+
   }
-  const period=card.period ? card.battleCount+' 局  ·  '+card.period : '尚無已關聯的戰績';
+  const twoLines=foot.length>1;
+  function footer(y,color) {
+    foot.forEach((line,i)=>text(line,270,y+i*21,16,464,color));
+  }
   if(cat){
     rect(0,0,540,h,'#0e1027');
     frame(9,9,522,h-18,paper);
     frame(16,16,508,h-32,line);
     frame(32,32,207,207,accent);
-    if (look) drawCat(c,look,image);
-    else c.drawImage(art,38,38,195,195);
+    c.drawImage(art,38,38,195,195);
+    if (look?.frame) {
+      c.save(); c.translate(23.5,23.5); drawFrame(c,look.frame); c.restore();
+    }
     text('劍映梨花 ♛',266,67,25,225,paper,'left');
     text(member.name,264,129,49,229,paper,'left');
-    text('♥ ♥ ♥',490,190,22,94,'#ff859b','right');
     frame(261,166,122,46,accent);
     text(member.profession || '江湖客',322,190,22,103,accent);
     mainPlate(286,236);
@@ -131,7 +136,7 @@ export function drawCard(canvas, {member,card,titles,metrics,image,theme,long,qu
         rect(x,y-8,15*Math.max(0,Math.min(1,m.ratio*10-j)),16,bars[i]);
       }
     });
-    if(!metrics.length)text('尚無已關聯的戰績',270,454,21,400);
+    if(!metrics.length)text(member.name + ' · ' + (member.profession || '江湖客'),270,454,21,400);
     if(long){
       records(574);
       text('已收集 '+collected+' 個稱號',270,766,18,425,accent);
@@ -139,13 +144,13 @@ export function drawCard(canvas, {member,card,titles,metrics,image,theme,long,qu
     frame(34,h-123,472,61,paper);
     text('「'+quote+'」',262,h-94,21,403);
     text('▼',479,h-92,15,18,gold);
-    text(period,270,h-41,15,464,accent);
+    footer(h-(twoLines?50:41),accent);
     return;
   }
 
   rect(0,0,540,h,ink);
   // Stretch the quiet fabric between the bow and the lower embroidered edge.
-  const panel=long?579:507;
+  const panel=long?579:twoLines?487:507;
   c.drawImage(art,0,0,624,176,0,0,540,152);
   c.drawImage(art,0,176,624,201,0,152,540,panel-152-215);
   c.drawImage(art,0,377,624,249,0,panel-215,540,215);
@@ -174,6 +179,6 @@ export function drawCard(canvas, {member,card,titles,metrics,image,theme,long,qu
   rect(0,panel,540,48,lacquer);
   text('「'+quote+'」',270,panel+24,21,478,paper);
   totals(panel+(long?73:52));
-  if(long) records(panel+201);
-  text(period,270,h-(long?31:21),16,465,ink);
+  if(long) records(panel+(twoLines?175:201));
+  footer(h-(long?twoLines?57:31:twoLines?43:21),ink);
 }
