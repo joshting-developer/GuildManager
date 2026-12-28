@@ -1,16 +1,14 @@
 <script>
 // Kept across instances so switching modes or pages can't replay the last ending.
-let lastEnding = null;
 let lastWinterShow = null;
 </script>
 
 <script setup>
 // 轉盤玩法。玩法元件共同介面見 modes.js。
-import { inject, computed, onUnmounted, ref, watch } from 'vue';
-import { WHEEL_ENDINGS, WHEEL_SPIN_MS, planWheel, sliceAt, wheelEase } from '../../domain/lottery-wheel.js';
+import { computed, onUnmounted, ref, watch } from 'vue';
+import { WHEEL_SPIN_MS, planWheel, sliceAt, wheelEase } from '../../domain/lottery-wheel.js';
 import { selectWinterShow, winterShows } from '../../domain/winter-show.js';
 import SleighShow from './SleighShow.vue';
-import { wheelLine } from '../../domain/lottery-commentary.js';
 
 const props = defineProps({ names: { type: Array, default: () => [] }, live: Boolean });
 const emit = defineEmits(['say']);
@@ -21,19 +19,7 @@ const CX = 500,
   RADIUS = 430,
   TIP = 380,
   BASE_Y = 20;
-const christmas = inject('christmas', null);
 const winterColors = ['#215945', '#f4e8cb', '#942f36', '#d9ad61', '#174d41', '#fff5de', '#88323b', '#e4bd78'];
-const COLORS = [
-  '#bfdbfe',
-  '#fde68a',
-  '#bbf7d0',
-  '#fecaca',
-  '#ddd6fe',
-  '#fbcfe8',
-  '#a5f3fc',
-  '#fed7aa',
-];
-
 function winterColor(index) {
   return index > 0 && index === props.names.length - 1 && index % winterColors.length === 0
     ? winterColors[2]
@@ -55,7 +41,6 @@ const cues = {
   grow: '雪球越滾越大，占滿了轉盤！',
 };
 function announce(key, options) {
-  if (!christmas?.value) return emit('say', wheelLine(key, options));
   phase.value = options?.winner && !cues[key] ? 'win'
     : ['ready', 'spin', 'slow', 'stop'].includes(key) ? key : 'twist';
   emit('say', cues[key] ?? `聖誕快遞抵達！恭喜 ${options.winner}！`);
@@ -69,7 +54,6 @@ const landed = ref(-1),
   winnerSlice = ref(-1),
   shaking = ref(false),
   zoom = ref(false),
-  bubble = ref(''),
   swapped = ref(null),
   ghosts = ref([]),
   flying = ref([]),
@@ -121,9 +105,6 @@ const slices = computed(() => {
     return {
       name,
       path,
-      // Avoid the last slice matching the first one it touches.
-      color:
-        COLORS[(index === count - 1 && index % COLORS.length === 0 ? 3 : index) % COLORS.length],
       label: shown(index).length > maxChars ? `${shown(index).slice(0, maxChars - 1)}…` : shown(index),
       textTransform: `rotate(${middle - 90 + flip} ${tx} ${ty})`,
       tx,
@@ -157,7 +138,6 @@ function reset() {
   timers = [];
   landed.value = lost.value = winnerSlice.value = -1;
   shaking.value = zoom.value = false;
-  bubble.value = '';
   swapped.value = grow.value = null;
   ghosts.value = [];
   flying.value = [];
@@ -192,19 +172,16 @@ const springy = (p) => (p >= 1 ? 1 : 1 - Math.pow(2, -10 * p) * Math.cos(p * Mat
 async function play(winnerIndex, ending) {
   reset();
   const count = props.names.length;
-  const show = christmas?.value ? ending || selectWinterShow(count, lastWinterShow) : null;
+  const show = ending || selectWinterShow(count, lastWinterShow);
   const winterShow = show === 'portal' || show === 'bowling' ? show : null;
   // The portal and bowling ball supply their own approach to the saved winner.
   const plan = planWheel(count, winnerIndex, Math.random, {
-    ending: winterShow ? 'normal' : show || ending, avoid: lastEnding,
+    ending: winterShow ? 'normal' : show,
   });
   const approach = winterShow ? plan.rotation - (winterShow === 'portal' ? 540 : 450) : plan.stopRotation;
-  flourish.value = show || plan.ending;
+  flourish.value = show;
   deliveryAngle.value = plan.pointerAngle;
-  if (!ending) {
-    if (show) lastWinterShow = show;
-    else lastEnding = plan.ending;
-  }
+  if (!ending) lastWinterShow = show;
   const fast = reduceMotion();
   const winner = props.names[winnerIndex],
     decoy = props.names[plan.decoy];
@@ -235,25 +212,17 @@ async function play(winnerIndex, ending) {
     if (progress > 0.82 && !fast) zoom.value = true;
   });
   setTilt(0);
-  if (!christmas?.value) {
-    landed.value = plan.decoy;
-    announce('stop', { decoy });
-    await wait(fast ? 500 : 1100);
-  }
-
   const reveal = (key) => {
-    bubble.value = '';
     if (plan.decoy !== winnerIndex) lost.value = plan.ending === 'swap' ? winnerIndex : plan.decoy;
     landed.value = -1;
     winnerSlice.value = plan.winnerSlot;
     announce(key, { winner });
   };
-  const jolt = (mark) => {
+  const jolt = () => {
     if (!fast) {
       shaking.value = true;
       wait(500).then(() => (shaking.value = false));
     }
-    if (mark && !christmas?.value) bubble.value = mark;
   };
 
   if (winterShow) {
@@ -269,16 +238,6 @@ async function play(winnerIndex, ending) {
     setRotation(plan.rotation);
     setTilt(0);
     reveal('winterWin');
-  } else if (plan.ending === 'normal') {
-    reveal('normal');
-  } else if (plan.ending === 'fake') {
-    // Every cue of a twist, then nothing changes: "!?" no longer gives the result away.
-    jolt('!?');
-    announce('fake');
-    await animate(fast ? 300 : 1400, (p) => setTilt(Math.sin(p * Math.PI * 12) * 9 * (1 - p)));
-    setTilt(0);
-    await wait(fast ? 200 : 500);
-    reveal('fakeWin');
   } else if (plan.ending === 'slip') {
     announce('slip', { winner, decoy });
     await wait(fast ? 200 : 600);
@@ -295,7 +254,7 @@ async function play(winnerIndex, ending) {
     setTilt(0);
     reveal('slipWin');
   } else if (plan.ending === 'break') {
-    jolt('!?');
+    jolt();
     announce('break', { winner, decoy });
     await wait(fast ? 200 : 500);
     // The old pointer drops off the top; a new one falls in over the winner, anywhere.
@@ -317,7 +276,7 @@ async function play(winnerIndex, ending) {
     setPointerGroup(`rotate(${plan.pointerAngle} ${CX} ${CY})`);
     reveal('breakWin');
   } else if (plan.ending === 'swap') {
-    jolt('!?');
+    jolt();
     announce('swap', { winner, decoy });
     await wait(fast ? 200 : 700);
     // Both names lift off and pass each other in a curve across the wheel.
@@ -343,7 +302,7 @@ async function play(winnerIndex, ending) {
     flying.value = [];
     reveal('swapWin');
   } else if (plan.ending === 'grow') {
-    jolt('?!');
+    jolt();
     announce('grow', { winner, decoy });
     await wait(fast ? 200 : 700);
     const from = plan.slice / 2;
@@ -353,26 +312,6 @@ async function play(winnerIndex, ending) {
     });
     grow.value = { index: winnerIndex, half: plan.growHalf };
     reveal('growWin');
-  } else {
-    jolt(plan.ending === 'extend' ? '!?' : '?!');
-    announce(plan.ending, { winner, decoy });
-    await wait(fast ? 300 : 700);
-    if (plan.ending === 'extend') {
-      // Stretch from the top, through the centre, to the slice on the far side.
-      await animate(fast ? 300 : 1000, (p) => {
-        const length = TIP + springy(p) * TIP * 2;
-        // Past the centre the tip continues on the opposite side of the circle.
-        setPointer(length > TIP * 2 ? 180 : 0, Math.abs(length - TIP * 2) || 1);
-      });
-      setPointer(180, TIP);
-    } else {
-      await animate(fast ? 300 : 1200, (p) => {
-        const k = springy(p);
-        setPointer(plan.pointerAngle * k, TIP, Math.min(1, Math.abs(k)));
-      });
-      setPointer(plan.pointerAngle, TIP, 1);
-    }
-    reveal(plan.ending === 'extend' ? 'extendWin' : 'bendWin');
   }
   await wait(fast ? 600 : 1400);
   zoom.value = false;
@@ -393,12 +332,11 @@ defineExpose({ play });
 // 本機預覽：只在 vite dev 顯示，不呼叫後端、不消耗獎品。
 const PREVIEW_LABELS = {
   portal: '極光傳送門', bowling: '雪人保齡球',
-  normal: '正常', fake: '虛驚一場', extend: '指針變長', bend: '指針彎曲',
   slip: '轉盤滑動', break: '指針斷掉', swap: '格子交換', grow: '格子放大',
 };
 const previewEndings = computed(() => {
   if (!import.meta.env.DEV) return [];
-  return christmas?.value ? winterShows.map(key => ({ key })) : WHEEL_ENDINGS;
+  return winterShows.map(key => ({ key }));
 });
 const previewing = ref(false);
 async function preview(key) {
@@ -427,7 +365,7 @@ async function preview(key) {
       v-else
       class="wheel-svg"
       :class="{ 'wheel-zoom': zoom }"
-      :viewBox="christmas ? '-60 -185 1120 1210' : '0 0 1000 1000'"
+      viewBox="-60 -185 1120 1210"
       role="img"
       :aria-label="`抽獎轉盤，共 ${names.length} 人`"
     >
@@ -456,7 +394,7 @@ async function preview(key) {
           markerHeight="4"
           orient="auto-start-reverse"
         >
-          <path d="M0,0 L10,5 L0,10 z" :fill="christmas ? '#ffd472' : '#b91c1c'" />
+          <path d="M0,0 L10,5 L0,10 z" fill="#ffd472" />
         </marker>
         <filter id="wheel-glow" x="-20%" y="-20%" width="140%" height="140%">
           <feGaussianBlur stdDeviation="8" result="blur" />
@@ -468,7 +406,7 @@ async function preview(key) {
       </defs>
       <g :class="{ 'through-portal': phase === 'twist' && flourish === 'portal' }">
       <circle :cx="CX" :cy="CY" :r="RADIUS + 14" fill="#1e293b" />
-      <g v-if="christmas" aria-hidden="true" pointer-events="none">
+      <g aria-hidden="true" pointer-events="none">
         <circle cx="500" cy="542" r="468" fill="#512c16"/>
         <circle cx="500" cy="530" r="468" fill="url(#wheel-gold)"/>
         <circle cx="500" cy="530" r="456" fill="#10352e" stroke="#592e12" stroke-width="3"/>
@@ -491,8 +429,8 @@ async function preview(key) {
         >
           <path
             :d="slice.path"
-            :fill="index === lost ? '#cbd5e1' : christmas ? winterColor(index) : slice.color"
-            :stroke="christmas ? '#eac478' : '#fff'"
+            :fill="index === lost ? '#cbd5e1' : winterColor(index)"
+            stroke="#eac478"
             stroke-width="2"
             :filter="index === winnerSlice ? 'url(#wheel-glow)' : undefined"
           />
@@ -504,21 +442,20 @@ async function preview(key) {
             text-anchor="middle"
             dominant-baseline="central"
             class="slice-label"
-            :style="christmas && index !== lost ? { fill: index % 2 ? '#162d26' : '#fff6de' } : null"
+            :style="index !== lost ? { fill: index % 2 ? '#162d26' : '#fff6de' } : null"
             :opacity="flying.includes(index) ? 0 : 1"
           >
             {{ slice.label }}
           </text>
         </g>
       </g>
-      <g v-if="christmas" pointer-events="none" aria-hidden="true">
+      <g pointer-events="none" aria-hidden="true">
         <circle cx="500" cy="530" r="429" fill="url(#wheel-face)"/>
         <circle cx="500" cy="538" r="66" fill="#402415" opacity=".65"/>
         <circle cx="500" cy="530" r="65" fill="url(#wheel-gold)"/>
         <circle cx="500" cy="530" r="54" fill="#124235" stroke="#754817" stroke-width="3"/>
         <path :transform="`translate(${CX} ${CY})`" d="M0 -40L10 -13L39 -12L16 6L24 33L0 17L-24 33L-16 6L-39 -12L-10 -13Z" fill="#ffdf85"/>
       </g>
-      <circle v-else :cx="CX" :cy="CY" r="46" fill="#fff" stroke="#1e293b" stroke-width="8" />
       <g ref="pointerGroup">
         <path
           ref="pointerPath"
@@ -526,7 +463,7 @@ async function preview(key) {
           class="wheel-pointer"
           marker-end="url(#wheel-arrow)"
         />
-        <circle :cx="CX" :cy="BASE_Y" r="16" :fill="christmas ? '#ffd472' : '#b91c1c'" />
+        <circle :cx="CX" :cy="BASE_Y" r="16" fill="#ffd472" />
       </g>
       <text
         v-for="ghost in ghosts"
@@ -541,8 +478,7 @@ async function preview(key) {
         {{ ghost.label }}
       </text>
       </g>
-      <SleighShow v-if="christmas" :phase="phase" :ending="flourish" :angle="deliveryAngle"/>
-      <text v-if="bubble" :x="CX + 70" y="70" class="wheel-bubble">{{ bubble }}</text>
+      <SleighShow :phase="phase" :ending="flourish" :angle="deliveryAngle"/>
     </svg>
   </div>
 </template>
@@ -629,14 +565,6 @@ async function preview(key) {
   paint-order: stroke;
   pointer-events: none;
 }
-.wheel-bubble {
-  transform-box: fill-box;
-  transform-origin: center;
-  fill: #b91c1c;
-  font-size: 90px;
-  font-weight: 800;
-  animation: wheel-pop 0.4s ease-out both;
-}
 .wheel-shake {
   animation: wheel-shake 0.5s ease-in-out;
 }
@@ -646,16 +574,6 @@ async function preview(key) {
   }
   to {
     opacity: 0.75;
-  }
-}
-@keyframes wheel-pop {
-  from {
-    transform: scale(0.2);
-    opacity: 0;
-  }
-  to {
-    transform: scale(1);
-    opacity: 1;
   }
 }
 @keyframes wheel-shake {
@@ -678,8 +596,7 @@ async function preview(key) {
 }
 @media (prefers-reduced-motion: reduce) {
   .wheel-svg,
-  .slice-winner path,
-  .wheel-bubble {
+  .slice-winner path {
     transition: none;
     animation: none;
   }

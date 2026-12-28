@@ -1,0 +1,48 @@
+/* 聖誕轉盤：全年使用，只在選擇轉盤時套用。 */
+.v-card.lottery-card.lottery-stage.winter-stage, .v-card.result-card.winter-result {
+  background: url('../../garland.svg') center top / 320px 37px repeat-x,
+    radial-gradient(ellipse at 50% 35%,#285644,#102e2d 72%);
+  color:#fff5da;
+  border:2px solid #c7a45c;
+  padding-top:44px;
+}
+.winter-stage.lottery-stage :is(.lottery-muted,.now-prize strong,.now-leader),
+.winter-result.result-card :is(.result-label,.result-name,.result-prize) {color:#ffe1a0}
+.winter-stage.lottery-stage .mode-card {background:#173832;color:#fff4dd;border-color:#638879}
+.winter-stage.lottery-stage .mode-card span {color:inherit}
+.winter-stage.lottery-stage .mode-active {border-color:#f4d187;background:#33604c}
+.winter-stage.lottery-stage .wheel-pointer {stroke:#ffd472;filter:drop-shadow(0 2px 3px #5c3614)}
+:is(.winter-stage .stage-head, .winter-result) .v-btn.bg-primary,
+.winter-stage.lottery-live .commentary {background:#f3d28c!important;color:#15342d!important}
+.winter-stage.lottery-stage .wheel-wrap {
+  border-bottom:1px solid #dbb46a;
+}
+@media (max-width: 960px) {
+  .v-card.lottery-card.lottery-stage.winter-stage {background-size:220px 26px, cover;padding-top:30px}
+}
+.winter-stage.lottery-live .wheel-svg {max-height:max(220px, calc(100dvh - 225px))}
+.winter-stage.lottery-live .stage-top {color:#fff5da}
+.winter-stage.lottery-stage .wheel-live {padding-bottom:10px}
+.winter-confetti.confetti-layer .confetti {
+  width:15px;
+  height:15px;
+  clip-path:polygon(50% 0,61% 37%,100% 50%,61% 63%,50% 100%,39% 63%,0 50%,39% 37%);
+}
+.winter-stage.lottery-stage .wheel-svg {
+  filter:drop-shadow(0 9px 8px #00191870);
+}
+.winter-stage.lottery-live .wheel-wrap {overflow:clip}
+.winter-stage.lottery-live .wheel-zoom {transform:scale(1.015)}
+.winter-stage.lottery-stage .wheel-wrap {
+  background:
+    radial-gradient(circle at 30% 25%,#ffda895c 0 1px,transparent 2px) 0 0/97px 89px,
+    radial-gradient(circle at 70% 60%,#fff8c38c 0 1px,transparent 2px) 0 0/141px 122px,
+    linear-gradient(106deg,#651e26,#9b3540 4%,#4e1a20 8%,transparent 8.1%),
+    linear-gradient(-106deg,#651e26,#9b3540 4%,#4e1a20 8%,transparent 8.1%),
+    radial-gradient(ellipse,#2a664f,#0c2e2b 75%);
+}
+.winter-stage.lottery-stage .slice-landed path {stroke:#ffcf74}
+.winter-stage.lottery-stage .wheel-live .lamp {animation-duration:.6s}
+@media(max-width:600px){
+  .winter-stage.lottery-stage .wheel-wrap {background:transparent}
+}

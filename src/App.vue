@@ -1,5 +1,5 @@
 <script setup>
-import { recapSeason, christmasSeason, readDecorations } from './season.js';
+import { recapSeason, readDecorations } from './season.js';
 import { ref, computed, onMounted, onUnmounted, nextTick, provide, watch, defineAsyncComponent } from 'vue';
 import { useTheme } from 'vuetify';
 import {
@@ -47,7 +47,6 @@ import DataLoading from './components/DataLoading.vue';
 import PageLoadError from './components/PageLoadError.vue';
 import PlatformBrand from './components/PlatformBrand.vue';
 import MobileNavigation from './components/MobileNavigation.vue';
-import SnowField from './components/SnowField.vue';
 function lazyPage(loader) {
   return defineAsyncComponent({ loader, loadingComponent: DataLoading, errorComponent: PageLoadError, delay: 0, timeout: 30000 });
 }
@@ -71,22 +70,15 @@ import releaseNotes from './content/release-notes.json';
 const decorations = ref(readDecorations());
 const recapActive = ref(recapSeason());
 provide('recapActive', computed(() => decorations.value && recapActive.value));
-const inSeason = ref(christmasSeason());
-const christmas = computed(() => decorations.value && inSeason.value);
-provide('christmas', christmas);
-watch(christmas, active => {
-  document.documentElement.toggleAttribute('data-christmas', active);
-}, { immediate: true });
 function toggleDecorations() {
   decorations.value = !decorations.value;
-  try { localStorage.setItem('guild-christmas', decorations.value ? 'on' : 'off'); } catch {}
+  try { localStorage.setItem('guild-newyear-scene', decorations.value ? 'on' : 'off'); } catch {}
 }
 let seasonTimer;
 function refreshSeason() {
   clearTimeout(seasonTimer);
   const now = Date.now();
   recapActive.value = recapSeason(now);
-  inSeason.value = christmasSeason(now);
   seasonTimer = setTimeout(refreshSeason, 86400000 - (now + 28800000) % 86400000);
 }
 onMounted(() => {
@@ -96,7 +88,6 @@ onMounted(() => {
 onUnmounted(() => {
   clearTimeout(seasonTimer);
   document.removeEventListener('visibilitychange', refreshSeason);
-  document.documentElement.removeAttribute('data-christmas');
 });
 
 const vuetifyTheme = useTheme();
@@ -175,7 +166,7 @@ const navigation = [
   // Occasional tool: reachable from 管理總覽 and the drawer, keeping the desktop bar on one line.
   { page: 'professions', label: '職業管理', icon: mdiSwordCross, drawerOnly: true },
   { page: 'attendance', label: '出勤紀錄', icon: mdiCalendarMonthOutline, drawerOnly: true },
-  { page: 'lottery', label: '抽獎活動', icon: mdiGiftOutline, drawerOnly: true },
+  { page: 'lottery', signedIn: true, label: '抽獎活動', icon: mdiGiftOutline, drawerOnly: true },
   { page: 'release-notes', label: '更新紀錄', icon: mdiHistory, drawerOnly: true },
 ];
 const mobileMenu = ref(false);
@@ -207,7 +198,7 @@ watch(user, (value) => {
 });
 const canManage = computed(() => ['admin', 'manager'].includes(user.value?.role));
 const canReadBattles = computed(() => ['admin', 'manager', 'member'].includes(user.value?.role));
-const memberCanVisit = (page) => ['home', 'members', 'battle-records', 'member-records', 'videos', 'inner-power'].includes(page);
+const memberCanVisit = (page) => ['home', 'members', 'battle-records', 'member-records', 'videos', 'inner-power', 'lottery'].includes(page);
 const visibleNavigation = computed(() =>
   navigation.filter(
     (item) =>
@@ -218,7 +209,7 @@ const visibleNavigation = computed(() =>
 // Keep the 戰鬥 group even when the current role only has one visible entry.
 const desktopNavigation = computed(() => {
   const items = visibleNavigation.value.filter(
-    (item) => !item.adminOnly && !item.drawerOnly,
+    (item) => !item.adminOnly && (!item.drawerOnly || !canManage.value),
   );
   const battle = items.filter((item) => item.group === 'battle');
   const plain = items.filter((item) => item.group !== 'battle');
@@ -299,9 +290,6 @@ function currentDetailId() {
 }
 const detailId = ref(currentDetailId());
 const view = ref(currentView());
-// Same pages game hid its petals on: dense editors and the full-screen race.
-// Moving snow stays on the home calendar only; work pages keep still for the eyes.
-const showSnow = computed(() => christmas.value && view.value === 'home');
 function returnHome() {
   view.value = 'home';
   lineupFocus.value = false;
@@ -330,7 +318,7 @@ function syncView() {
     return;
   }
   if (!memberCanVisit(next) && user.value?.role === 'member') {
-    authNotice.value = 'member 登入可使用行事曆、成員清單與數據分析，其他管理操作需要管理者帳號';
+    authNotice.value = 'member 登入可使用行事曆、成員清單、數據分析與抽獎，其他管理操作需要管理者帳號';
     returnHome();
     return;
   }
@@ -349,7 +337,7 @@ function navigate(page) {
   const target = navigation.some((item) => item.page === page) ? page : 'home';
   if (!['home', 'videos', 'inner-power'].includes(target) && !user.value) return openLogin(target);
   if (!memberCanVisit(target) && user.value?.role === 'member') {
-    authNotice.value = 'member 登入可使用行事曆、成員清單與數據分析，其他管理操作需要管理者帳號';
+    authNotice.value = 'member 登入可使用行事曆、成員清單、數據分析與抽獎，其他管理操作需要管理者帳號';
     returnHome();
     return;
   }
@@ -427,7 +415,7 @@ async function restoreSession() {
         if (!applicant.value) openLogin(target, detailId.value);
       }
       if (!memberCanVisit(view.value) && user.value?.role === 'member') {
-        authNotice.value = 'member 登入可使用行事曆、成員清單與數據分析，其他管理操作需要管理者帳號';
+        authNotice.value = 'member 登入可使用行事曆、成員清單、數據分析與抽獎，其他管理操作需要管理者帳號';
         returnHome();
       }
       if (view.value === 'admin' && user.value && user.value.role !== 'admin') {
@@ -525,8 +513,7 @@ function skipToMain() {
 </script>
 
 <template>
-  <v-app :class="{ 'winter-home': christmas && view === 'home', 'lineup-route': view === 'lineups' && user }">
-    <SnowField v-if="showSnow" />
+  <v-app :class="{ 'lineup-route': view === 'lineups' && user }">
     <a class="skip-link" href="#main" @click.prevent="skipToMain">跳至主要內容</a>
     <header v-show="!lineupFocus" class="site-header">
       <div class="header-inner">
@@ -596,8 +583,8 @@ function skipToMain() {
                 :append-icon="colorTheme === name ? mdiCheck : undefined"
                 @click="chooseTheme(name)"
               />
-              <v-list-item :title="recapActive ? '跨年佈景' : '聖誕佈景'" role="switch" :aria-checked="decorations"
-                :subtitle="(decorations ? '開啟' : '關閉') + (recapActive ? ' · 台灣時間 12/28–1/3' : ' · 台灣時間 12/1–12/27')"
+              <v-list-item v-if="recapActive" title="跨年佈景" role="switch" :aria-checked="decorations"
+                :subtitle="(decorations ? '開啟' : '關閉') + ' · 台灣時間 12/28–1/3'"
                 :append-icon="decorations ? mdiCheck : undefined" @click="toggleDecorations" />
               <p class="display-menu-heading">字級</p>
               <v-list-item
@@ -677,7 +664,7 @@ function skipToMain() {
     <main
       id="main"
       class="page"
-      :class="{ 'page-lineups': view === 'lineups' && user, 'page-above-snow': showSnow }"
+      :class="{ 'page-lineups': view === 'lineups' && user }"
       tabindex="-1"
     >
       <!-- Holds at least one viewport so the footer stays below the fold while pages load. -->
@@ -708,6 +695,7 @@ function skipToMain() {
         :member-uid="detailId"
       />
       <MembersPage v-else-if="canReadBattles && view === 'members'" />
+      <LotteryPage v-else-if="canReadBattles && view === 'lottery'" :can-manage="canManage" />
       <InnerPowerPage v-else-if="view === 'inner-power'" :logged-in="!!user" @login="openLogin('inner-power')" />
       <VideosPage v-else-if="view === 'videos'" :key="`${user?.id || 'anonymous'}:${user?.role || 'anonymous'}`" :can-manage="canManage" />
       <template v-else-if="canManage">
@@ -720,7 +708,6 @@ function skipToMain() {
           :initial-event-id="battleUploadEventId"
         />
         <AttendancePage v-else-if="view === 'attendance'" />
-        <LotteryPage v-else-if="view === 'lottery'" />
         <ReleaseNotesPage v-else-if="view === 'release-notes'" />
         <AdminPage
           v-else-if="view === 'admin' && user.role === 'admin'"

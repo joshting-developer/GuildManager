@@ -20,8 +20,8 @@ export const LOTTERY_MODES = [
     key: 'wheel',
     emoji: '🎡',
     title: '轉盤',
-    description: '轉到最後，指針可能突然變長或彎曲',
-    start: '開轉',
+    description: '聖誕老人駕著雪橇，送來一份驚喜',
+    start: '出發送禮',
     component: WheelStage,
   },
 ];

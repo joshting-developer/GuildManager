@@ -82,7 +82,7 @@ test('member retains roster edits and battle reads while management and admin re
   assert.equal((await member.request('/members/0001/battle-records')).status, 200);
   assert.equal((await member.request('/calendar/members')).status, 200);
   for (const [path, method = 'GET'] of [
-    ['/lineups'], ['/duties'], ['/lottery'], ['/admin/accounts'],
+    ['/lineups'], ['/duties'], ['/lottery', 'PATCH'], ['/lottery/draws', 'DELETE'], ['/admin/accounts'],
     ['/members/0001/edit-history'], ['/members/0001/maintenance'], ['/members/0001', 'DELETE'], ['/members/0001/history', 'PATCH'],
     ['/members/0001/permanent-delete', 'POST'], ['/members/0001/maintenance', 'PATCH'],
     ['/events', 'POST'], ['/lineups/confirm', 'POST'], ['/battle-records', 'POST'], ['/battle-records/missing', 'DELETE'],
@@ -101,6 +101,23 @@ test('member retains roster edits and battle reads while management and admin re
     ['/admin/password', 'POST'], ['/admin/member-token', 'PATCH'], ['/admin/platform-settings', 'PATCH'],
   ]) await denied(await manager.request(path, method, method === 'GET' ? undefined : {}), 403, 'ADMIN_REQUIRED');
   assert.equal((await admin.request('/admin/accounts')).status, 200);
+}));
+
+test('member can read the lottery and draw a prize but cannot edit the lists or clear winners', async () => withApp(async (app) => {
+  const { member } = await roles(app);
+  const { lottery } = await app.repository.getLottery();
+  const saved = await app.repository.saveLottery({ players: ['甲', '乙'], prizes: ['金條'], revision: lottery.revision });
+  assert.equal((await member.request('/lottery')).status, 200);
+  const prizeId = saved.lottery.prizes[0].id;
+  await denied(await app.request('/lottery/draws', 'POST', { prizeId }), 401, 'AUTH_REQUIRED');
+  await denied(await app.request('/lottery/draws', 'POST', { prizeId }, { Cookie: member.headers.Cookie }), 403, 'CSRF_INVALID');
+  const drawn = await member.request('/lottery/draws', 'POST', { prizeId });
+  assert.equal(drawn.status, 200);
+  const { draw, lottery: board } = await drawn.json();
+  assert.ok(['甲', '乙'].includes(draw.winner));
+  await denied(await member.request('/lottery', 'PATCH', { players: [], prizes: [], revision: board.revision }), 403, 'MANAGEMENT_REQUIRED');
+  await denied(await member.request('/lottery/draws', 'DELETE', { revision: board.revision }), 403, 'MANAGEMENT_REQUIRED');
+  assert.equal((await app.repository.getLottery()).lottery.prizes[0].winner, draw.winner);
 }));
 
 test('all roles require their current CSRF token for writes, including authenticated public participation', async () => withApp(async (app) => {

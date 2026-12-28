@@ -193,32 +193,3 @@ export function mishapFx(type, animal) {
 }
 
 export const COMMENTARY_ANIMALS = Object.keys(PROFILES);
-
-// 轉盤播報：{n} = 得獎者，{d} = 指針一開始停到的人。翻轉時不調侃 {d}。
-const WHEEL_LINES = {
-  ready: ['準備好了嗎……', '屏住呼吸……', '大家看這邊～'],
-  spin: ['命運的轉盤，開轉！', '轉盤轉起來啦！', '轉啊轉～～'],
-  slow: ['慢下來了……', '會是誰呢……', '心跳加速中……'],
-  stop: ['指針停在 {d}……', '是 {d}嗎？！'],
-  normal: ['🏁 恭喜 {n}！就是你了！', '🏁 {n} 中獎！命運選中了你！'],
-  extend: ['等等！指針怎麼變長了？！', '指針：我還沒伸展完', '指針開始長高了！'],
-  extendWin: ['🏁 指針一路伸到 {n}！', '🏁 長長長長的指針選了 {n}！'],
-  bend: ['指針：我覺得 {n} 比較好', '物理學不存在了', '指針突然彎腰了？！'],
-  bendWin: ['🏁 指針硬彎給 {n}！', '🏁 {n}：謝謝指針大大'],
-  fake: ['等等！指針在抖……', '咦？好像有什麼要發生了……', '屏住呼吸——'],
-  fakeWin: ['🏁 虛驚一場！就是 {n}！', '🏁 嚇死人，還是 {n}！'],
-  slip: ['喀……轉盤好像還沒停？', '轉盤自己動了一下！'],
-  slipWin: ['🏁 滑到 {n}！', '🏁 喀一聲，停在 {n}！'],
-  break: ['啪！指針斷掉了！', '指針：我不幹了', '指針罷工了！？'],
-  breakWin: ['🏁 新指針指向 {n}！', '🏁 天降新指針，選中 {n}！'],
-  swap: ['等等！名字自己跑起來了！', '格子：我們換一下位子', '兩格的名字在移動？！'],
-  swapWin: ['🏁 換位成功，{n} 到指針下了！', '🏁 {n}：借過借過～'],
-  grow: ['旁邊那格開始變大了？！', '格子吃胖了！', '有一格在長大……'],
-  growWin: ['🏁 {n} 的格子撐到指針下了！', '🏁 {n}：這塊地盤是我的！'],
-};
-
-export function wheelLine(type, { winner, decoy, random = Math.random } = {}) {
-  return pick(WHEEL_LINES[type], random)
-    .replace(/\{n\}/g, winner ?? '')
-    .replace(/\{d\}/g, decoy ?? '');
-}

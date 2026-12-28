@@ -1,123 +1,97 @@
 <script setup>
 import { ref, computed, onMounted, onUnmounted, watch } from 'vue';
 import { chapters } from './story.js';
-import { paintCity } from './moon.js';
-const city = ref(),
+import PixelSmile from './PixelSmile.vue';
+import { clauses } from './wrap-words.js';
+import { pearFireworks } from './pear-fireworks.js';
+import { youtubePlayer } from './youtube-player.js';
+import photo from './moon-night.webp';
+import lantern from './sky-lantern.webp';
+const stage = ref(),
+  sky = ref(),
   effects = ref(),
   album = ref(),
-  viewer = ref(),
   index = ref(0),
   playing = ref(false),
   progress = ref(0);
-const letter = ref();
-const managers =
-  '溫溫 情書 光哥 空城 小煙堡 里長伯 小希 檸檬 初城 小熊 年糕 小花堡'.split(
-    ' ',
-  );
-const mentors =
-  '屿白 柚原柚美 迷途羔羊 迷途羔花 戚戚子 蘋果茶茶 肖凡 孤杏 未來 將星 玄歌 小听风'.split(
-    ' ',
-  );
 let revealAt = 0;
-function readLetter() {
-  revealAt = 0;
-  if (letter.value.open) return;
-  letter.value.showModal();
-  letter.value.scrollTop = 0;
-}
 const lastIndex = chapters.length - 1;
 const current = computed(() => chapters[index.value]);
+// 每頁停留時間（毫秒）：至少 12 秒，字多的頁面再久一點。
+const pageTime = computed(() => Math.max(12000, 5000 + (current.value.body.length + (current.value.names?.join('').length || 0)) * 130));
 const target = Date.parse('2027-01-01T00:00:00+08:00');
 const seconds = () => Math.max(0, Math.ceil((target - Date.now()) / 1000));
 const left = ref(seconds()),
   preview = ref(0);
+// 真正跨年之後就不再顯示倒數與預演。
+const arrived = computed(() => !left.value && !preview.value);
 const count = computed(() => [
   Math.floor(left.value / 86400),
   Math.floor(left.value / 3600) % 24,
   Math.floor(left.value / 60) % 60,
   left.value % 60,
 ]);
-let observer,
-  timer,
-  frame,
-  storyTimer,
-  swipeX,
-  bursts = [],
-  lastTime = 0;
+let timer, ambientTimer, storyTimer, swipeX, bannerShow, stageShow, lastTime = 0;
 const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
-function launch(x = 0.5, y = 0.32, n = 1) {
-  const el = effects.value;
-  if (!el || document.hidden || album.value.open) return;
-  const w = el.clientWidth,
-    h = el.clientHeight;
-  if (!bursts.length) {
-    el.width = w;
-    el.height = h;
-  }
-  for (let i = 0; i < n && bursts.length < 9; i++) {
-    const color = ['#ffdaa1', '#ffbfb6', '#c8dcff'][i % 3];
-    bursts.push({
-      x: (i ? Math.random() * 0.82 + 0.09 : x) * w,
-      y: (i ? 0.18 + Math.random() * 0.36 : y) * h,
-      start: performance.now() + i * 400,
-      color,
-    });
-  }
-  if (!frame) frame = requestAnimationFrame(draw);
+const celebrating = ref(false);
+// 預設放在標題兩側，不擋住倒數。
+function launch(x=.14, y=.42) {
+  bannerShow.launch(x,y,1.12);
+  if (calm) return;
+  bannerShow.launch(1-x+.04,.4,1.08,380);
+  bannerShow.launch(.3,.3,.7,820,'peony');
+  bannerShow.launch(.68,.34,.7,1080,'peony');
+  bannerShow.launch(1-x,.26,1,1600,'willow');
+  bannerShow.launch(x > .5 ? .8 : .24,.4,1.2,2050);
 }
-function draw(t) {
-  const el = effects.value,
-    ctx = el.getContext('2d');
-  ctx.clearRect(0, 0, el.width, el.height);
-  bursts = bursts.filter((b) => t - b.start < 1600);
-  for (const b of bursts) {
-    const age = (t - b.start) / 1600;
-    if (age < 0) continue;
-    ctx.strokeStyle = b.color;
-    ctx.globalAlpha = 1 - age;
-    for (let j = 0; j < 48; j++) {
-      const a = (j * Math.PI) / 24,
-        r =
-          (calm ? 0.65 : 1 - (1 - age) ** 4) *
-          Math.min(el.width * 0.17, 85) *
-          (j % 2 ? 0.67 : 1);
-      const dx = Math.cos(a) * r,
-        dy = Math.sin(a) * r,
-        fall = calm ? 0 : age * age * 50;
-      ctx.beginPath();
-      ctx.moveTo(b.x + dx * 0.86, b.y + dy * 0.86 + fall);
-      ctx.lineTo(b.x + dx, b.y + dy + fall);
-      ctx.stroke();
-    }
-  }
-  frame = bursts.length ? requestAnimationFrame(draw) : 0;
+// 平常每隔幾秒在兩側放一發；看不到橫幅或有視窗開著時不放。
+let turn = 0;
+function ambient() {
+  const box = effects.value.getBoundingClientRect();
+  if (document.hidden || box.bottom < 0 || box.top > innerHeight || document.querySelector('dialog[open]')) return;
+  turn += 1;
+  const x = turn % 2 ? .08 + Math.random() * .2 : (Math.random() < .5 ? .67 : .88) + Math.random() * .05;
+  bannerShow.launch(x, .28 + Math.random() * .16, .7 + Math.random() * .25, 0, turn % 3 ? 'pear' : turn % 2 ? 'willow' : 'peony');
+}
+function endStage() {
+  stageShow.stop();
+  stage.value.close();
+  preview.value = 0;
+  left.value = seconds();
+  celebrating.value = seconds() <= 10;
+  revealAt = 0;
 }
 function tick() {
+  const now = Date.now();
   const actual = seconds();
-  if (actual <= 10) preview.value = 0;
-  const next = preview.value
-    ? Math.max(0, Math.ceil((preview.value - Date.now()) / 1000))
-    : actual;
-  if (left.value > 0 && !next) {
-    if (!calm) launch(0.35, 0.32, 8);
-    revealAt = Date.now() + (calm ? 500 : 3500);
+  if (actual && actual <= 10) preview.value = 0;
+  const next = preview.value ? Math.max(0,Math.ceil((preview.value-now)/1000)) : actual;
+  if (next <= 10 && next > 0 && !stage.value.open && !album.value.open &&
+      !intro.value.open && !document.hidden && (preview.value || !celebrating.value)) {
+    stage.value.showModal();
+    celebrating.value = true;
   }
-  if (
-    revealAt &&
-    Date.now() >= revealAt &&
-    !document.hidden &&
-    !album.value.open
-  )
-    readLetter();
+  if (next !== left.value && stage.value.open && next > 0 && !calm) {
+    stageShow.launch(next%2 ? .2 : .8, .2+Math.random()*.32, next<=3 ? 1.1 : .64);
+    if (next<=3) stageShow.launch(next%2 ? .79 : .21,.5,.82,220,'peony');
+  }
+  if (left.value > 0 && next === 0) {
+    if (stage.value.open) {
+      const flowers = [[.5,.27,1.25],[.22,.32,1],[.78,.34,1],[.1,.62,.8],[.9,.61,.8],
+        [.31,.69,.77],[.67,.66,.88],[.18,.26,1],[.81,.26,1],[.5,.25,1.1],[.23,.57,.86],[.76,.56,.91]];
+      flowers.slice(0,calm?3:12).forEach(([x,y,r],i)=>stageShow.launch(x,y,r,calm?0:i*320,calm||i%4!==3?'pear':i%8===3?'willow':'peony'));
+    }
+    revealAt=now+(calm?1800:5600);
+  }
   left.value = next;
-  if (preview.value && Date.now() > preview.value + 4800) {
-    preview.value = 0;
-    left.value = actual;
+  if (revealAt && now >= revealAt && !document.hidden && !album.value.open && !intro.value.open) {
+    endStage();
   }
 }
 function simulate() {
-  revealAt = 0;
-  preview.value = preview.value ? 0 : Date.now() + 10000;
+  revealAt=0;
+  celebrating.value=false;
+  preview.value=Date.now()+10000;
   tick();
 }
 function move(delta) {
@@ -127,95 +101,96 @@ function move(delta) {
   progress.value = 0;
   if (next === chapters.length - 1) playing.value = false;
 }
+// 緩緩上升的天燈：[水平位置 %, 寬度, 上升秒數, 起始位移秒數]
+const lanterns = [[6,58,34,6],[17,38,42,25],[29,30,48,40],[66,32,46,12],[74,46,38,30],[86,64,33,17],[94,36,44,3]];
 const intro = ref();
-const picker = ref();
-const soundtrack = ref();
 const soundError = ref('');
 const muted = ref(false);
-const trackUrl = ref('');
+// See You Again 鋼琴版。YouTube 播放器必須看得見，所以放在回顧卡片外側。
+const videoId = '2TGyHJWwfwU';
+const videoHost = ref();
+const videoOn = ref(false);
+let video;
 function stopMusic() {
-  const audio = soundtrack.value;
-  audio?.pause();
-  audio?.removeAttribute('src');
-  if (trackUrl.value) URL.revokeObjectURL(trackUrl.value);
-  trackUrl.value = '';
-  if (picker.value) picker.value.value = '';
+  video?.destroy();
+  video = null;
+  videoOn.value = false;
 }
+function startMusic() {
+  videoOn.value = true;
+  video = youtubePlayer(videoHost.value, videoId, {
+    volume: 30,
+    onError() {
+      stopMusic();
+      soundError.value = '音樂無法播放，已改為靜音觀看。';
+    },
+  });
+  video.play();
+}
+watch(muted, (value) => video?.setMuted(value));
 function closeAlbum() {
   playing.value = false;
   stopMusic();
 }
-function playTrack() {
-  const url = trackUrl.value;
-  if (!url) return;
-  soundtrack.value.play().catch(() => {
-    if (url !== trackUrl.value || !playing.value) return;
-    soundError.value = '音檔無法播放，已改為靜音觀看。';
-    stopMusic();
-  });
-}
-function open(file) {
-  intro.value.close();
+function open() {
+  if (intro.value.open) intro.value.close();
   stopMusic();
   soundError.value = '';
   muted.value = false;
-  if (file) {
-    trackUrl.value = URL.createObjectURL(file);
-    soundtrack.value.src = trackUrl.value;
-    soundtrack.value.volume = 0.2;
-  }
   index.value = 0;
   progress.value = 0;
   album.value.showModal();
+  startMusic();
   playing.value = !calm;
-  if (playing.value) playTrack();
 }
 function toggle() {
   if (index.value === chapters.length - 1) {
     index.value = 0;
-    if (trackUrl.value) soundtrack.value.currentTime = 0;
     progress.value = 0;
   }
   playing.value = !playing.value;
-  if (playing.value) playTrack();
+  // 音樂只跟著暫停鍵走；播到最後一頁仍會重複，直到關閉回顧。
+  if (playing.value) video?.play();
+  else video?.pause();
 }
 watch(playing, (active) => {
   clearInterval(storyTimer);
-  if (!active) { soundtrack.value?.pause(); return; }
+  if (!active) return;
   lastTime = performance.now();
   storyTimer = setInterval(() => {
     const now = performance.now();
-    if (!document.hidden) progress.value += (now - lastTime) / 8500;
+    if (!document.hidden) progress.value += (now - lastTime) / pageTime.value;
     lastTime = now;
     if (progress.value >= 1) move(1);
   }, 80);
 });
-const fullSize = ref(false);
-function zoom() {
-  fullSize.value = false;
-  playing.value = false;
-  viewer.value.showModal();
-}
 function swipe(e) {
   const dx = e.changedTouches[0].clientX - swipeX;
   if (Math.abs(dx) > 48) move(dx < 0 ? 1 : -1);
 }
 onMounted(() => {
-  observer = new ResizeObserver(() => paintCity(city.value));
-  observer.observe(city.value);
-  timer = setInterval(tick, 250);
+  bannerShow = pearFireworks(effects.value,calm,.77);
+  stageShow = pearFireworks(sky.value,calm);
+  timer = setInterval(tick, 100);
+  if (!calm) ambientTimer = setInterval(ambient, 2600);
 });
 onUnmounted(() => {
   stopMusic();
-  observer?.disconnect();
+  bannerShow.stop();
+  stageShow.stop();
   clearInterval(timer);
+  clearInterval(ambientTimer);
   clearInterval(storyTimer);
-  cancelAnimationFrame(frame);
+
 });
 </script>
 <template>
   <section class="pear" aria-label="劍映梨花跨年">
-    <canvas ref="city" aria-hidden="true"></canvas>
+    <img class="photo-bg" :src="photo" alt="" />
+    <div class="lanterns" aria-hidden="true">
+      <img v-for="([x, size, time, delay], i) in lanterns" :key="i" :src="lantern" alt=""
+        :style="{ left: x + '%', width: size + 'px', animationDuration: time + 's', animationDelay: -delay + 's' }" />
+    </div>
     <canvas
       ref="effects"
       aria-hidden="true"
@@ -227,100 +202,54 @@ onUnmounted(() => {
       "
     ></canvas>
     <div class="text">
-      <p>
-        {{
-          preview
-            ? '倒數預演'
-            : left
-              ? '劍映梨花　·　迎向 2027'
-              : '劍映梨花　·　2027'
-        }}
-      </p>
-      <div v-if="left > 10" class="count">
-        <div v-for="(v, i) in count" :key="i">
-          {{ String(v).padStart(2, '0') }}<small>{{ '天時分秒'[i] }}</small>
-        </div>
+      <h2>劍映梨花</h2>
+      <p v-if="!arrived" class="toward">迎向 <b>2027</b></p>
+      <div v-if="arrived" class="welcome">歡迎來到 2027</div>
+      <div v-else-if="left > 10" class="count">
+        <span v-for="(v, i) in count" :key="i"
+          ><b>{{ i ? String(v).padStart(2, '0') : v }}</b
+          >{{ '天時分秒'[i] }}</span
+        >
       </div>
-      <div v-else class="greet">{{ left || '新年快樂' }}</div>
+      <div v-else class="count"><b>{{ left || '2027' }}</b></div>
       <div class="actions">
-        <button @click="intro.showModal()">回顧 2026　↗</button>
-        <button v-if="!left" @click="readLetter">波波的信</button>
-        <button v-else @click="launch(0.26, 0.31)">放煙火</button>
-        <button v-if="preview || left > 10 || !left" @click="simulate">
-          {{ preview ? '結束預演' : '預演倒數' }}
-        </button>
+        <button @click="intro.showModal()">回顧 2026</button>
+        <button @click="launch()">放煙火</button>
+        <button v-if="!arrived" @click="simulate">預演倒數</button>
       </div>
     </div>
   </section>
-  <dialog
-    ref="letter"
-    class="letter"
-    aria-labelledby="letter-title"
-    @click.self="letter.close()"
-  >
-    <div class="paper">
-      <button
-        class="dismiss"
-        aria-label="關閉信件"
-        autofocus
-        @click="letter.close()"
-      >
-        ✕
-      </button>
-      <div class="date">劍映梨花♛　·　2027.01.01</div>
-      <h2 id="letter-title">給陪我走到今天的你們</h2>
-      <p>嗨，我是波波。</p>
-      <p>
-        剛剛倒數的時候，我又想起 9 月 1
-        日，劍映梨花成立的那一天。那時候的我，怎麼也想不到，幾個月後，我們會從庚組一路打到甲組，還一起擠進了十大幫會。
-      </p>
-      <p>
-        如果能回去跟那天的自己說一句話，我想說的是「波波，會有一群很好的人陪你走下去。」
-      </p>
-      <h3>謝謝從創幫那天起，就陪著我的管理們</h3>
-      <div class="names">
-        <span v-for="name in managers" :key="name">{{ name }}</span>
-      </div>
-      <p>
-        每次我又冒出一個想法，你們就陪著我，從「要不要試試看」一路忙到「好，大家可以來玩了」。有你們一起分擔，我才敢一直想下一次還能做些什麼。
-      </p>
-      <h3>謝謝每次改版都陪大家重新摸索的導師們</h3>
-      <div class="names">
-        <span v-for="name in mentors" :key="name">{{ name }}</span>
-      </div>
-      <p>
-        每次更新，你們自己也有好多東西要研究，卻還願意花時間教幫眾、陪大家一場一場看回放、做復盤。謝謝你們，讓每個想進步的人，都有個可以開口問的人。
-      </p>
-      <h3>最後，謝謝現在的每一位幫眾，也謝謝曾經並肩征戰的隊友</h3>
-      <p>
-        我會記得我們打上甲組的那天，也會記得大家等著小豬衝線、盯著 BINGO
-        最後一格的樣子。原來，跟你們一起等一個號碼開出來，也可以這麼開心。
-      </p>
-      <p>
-        翻著以前的合照，我也看到一些現在比較少碰到的名字。想跟曾經一起打過幫戰的你們說，就算現在各自去了不同的地方，從庚組一路走到甲組的故事裡，一直都有你們的位置。
-      </p>
-      <p>
-        也謝謝現在還在幫裡的大家。每次上線，看到熟悉的名字一個個亮起來，我都很慶幸，當初有創這個幫會。
-      </p>
-      <p>
-        這三個月，謝謝你們陪著我。
-      </p>
-      <p class="blessing">
-        祝大家新年快樂，平平安安。<br />2027，願我們在江湖裡、在生活裡，都過得好好的。
-      </p>
-      <div class="signature">波波　♡</div>
-      <button class="finish" @click="letter.close()">收起這封信</button>
+  <dialog ref="stage" class="celebration" aria-label="跨年倒數" @cancel.prevent="endStage">
+    <img class="stage-bg" :src="photo" alt="" />
+    <canvas ref="sky" aria-hidden="true"></canvas>
+    <div class="moment" :class="{ finale: !left }">
+      <svg v-if="left" viewBox="-60 -60 120 120" aria-hidden="true">
+        <defs>
+          <radialGradient id="pear-bloom" gradientUnits="userSpaceOnUse" cx="0" cy="0" r="56">
+            <stop offset=".3" stop-color="#cbd69a" /><stop offset=".6" stop-color="#fffaf0" /><stop offset="1" stop-color="#fff" />
+          </radialGradient>
+        </defs>
+        <!-- 十秒開一朵梨花，每兩秒展開一瓣。 -->
+        <g v-for="n in 5" :key="n" :transform="`rotate(${(n - 1) * 72})`">
+          <path d="M0-4C-8-8-26-20-26-38C-26-51-10-56 0-51C10-56 26-51 26-38C26-20 8-8 0-4Z" class="bud-line" />
+          <path d="M0-4C-8-8-26-20-26-38C-26-51-10-56 0-51C10-56 26-51 26-38C26-20 8-8 0-4Z" class="bloom" :class="{ open: left <= 12 - n * 2 }" />
+        </g>
+        <g v-for="n in 20" :key="'s' + n" :transform="`rotate(${n * 18})`" class="stamen">
+          <path :d="`M0-16V-${n % 2 ? 24 : 21}`" /><circle :cy="n % 2 ? -24 : -21" r="1" />
+        </g>
+        <circle r="17.5" class="heart" />
+      </svg>
+      <strong :key="left">{{ left || '2027' }}</strong>
+      <p v-if="!left">新年快樂</p>
     </div>
+    <button class="leave-stage" :aria-label="preview ? '結束預演' : '關閉倒數'" @click="endStage">✕</button>
   </dialog>
   <dialog ref="intro" class="sound-intro" aria-labelledby="sound-title">
     <button class="sound-dismiss" aria-label="取消觀看" @click="intro.close()">✕</button>
     <small>劍映梨花　·　2026</small>
     <h2 id="sound-title">開始前，先確認音量</h2>
-    <p>戴耳機的朋友，請先調低裝置音量。你可以靜音觀看，也可以選一首自己的歌陪你回顧。</p>
-    <button class="silent-start" autofocus @click="open()">靜音觀看</button>
-    <button class="choose-track" @click="picker.click()">選擇本機音檔並觀看</button>
-    <input ref="picker" type="file" hidden accept="audio/*" @change="picker.files[0] && open(picker.files[0])" />
-    <small>音檔只在你的裝置播放，不會上傳。部分手機音量由系統控制。</small>
+    <p>回顧會播放背景音樂，戴耳機的朋友請先調低音量。</p>
+    <button class="start-recap" autofocus @click="open">播放開始</button>
   </dialog>
   <dialog
     ref="album"
@@ -328,99 +257,89 @@ onUnmounted(() => {
     @close="closeAlbum"
     @keydown.left.prevent="move(-1)"
     @keydown.right.prevent="move(1)"
-    @click.self="album.close()"
   >
-    <div
-      class="book"
-      :style="{
-        '--tint': ['#ffd799', '#aee9d8', '#ffbbbe', '#b8caff'][index % 4],
-      }"
-      @touchstart.passive="swipeX = $event.touches[0].clientX"
-      @touchend="swipe"
-    >
-      <header>
-        <div class="bars">
-          <i v-for="(_, i) in chapters" :key="i"
-            ><b
-              :style="{
-                width:
-                  (i < index ? 100 : i === index ? progress * 100 : 0) + '%',
-              }"
-            ></b
-          ></i>
+    <div class="album-shell" :class="{ 'with-video': videoOn }">
+      <button class="close-album" aria-label="關閉回顧" @click="album.close()">✕</button>
+      <div
+        class="book"
+        :style="{
+          '--tint': ['#ffd799', '#aee9d8', '#ffbbbe', '#b8caff'][index % 4],
+        }"
+        @touchstart.passive="swipeX = $event.touches[0].clientX"
+        @touchend="swipe"
+      >
+        <header>
+          <div class="bars">
+            <i v-for="(_, i) in chapters" :key="i"
+              ><b
+                :style="{
+                  width:
+                    (i < index || index === lastIndex ? 100 : i === index ? progress * 100 : 0) + '%',
+                }"
+              ></b
+            ></i>
+          </div>
+          <div class="tools">
+            <span v-if="soundError" role="status">{{ soundError }}</span>
+            <span v-else>劍映梨花♛　/　2026</span>
+            <button v-if="videoOn" @click="muted = !muted">{{ muted ? '開聲' : '靜音' }}</button>
+          </div>
+        </header>
+        <article :key="index">
+          <div class="type" :class="{ long: current.body.length > 85 }">
+            <span>{{ current.date }}</span>
+            <h2>{{ current.title }}</h2>
+            <p v-for="line in current.body.split('\n')" :key="line">
+            <span v-for="(clause, i) in clauses(line)" :key="i">{{ clause }}</span>
+          </p>
+          <div v-if="current.sign" class="sign">{{ current.sign }}<PixelSmile /></div>
+          </div>
+          <button
+            class="photo"
+            :class="{ paused: !playing && index < lastIndex, fill: current.fill }"
+            :aria-label="index === lastIndex ? '重播' : playing ? '暫停' : '播放'"
+            @click="toggle"
+          >
+            <img aria-hidden="true" class="wash" :src="current.src" alt="" />
+            <span v-if="current.names" class="names">
+            <span v-for="name in current.names" :key="name">{{ name }}</span>
+          </span>
+          <img v-else-if="!current.fill" :src="current.src" :alt="current.title" />
+            <!-- 暫停時顯示播放圖示；最後一頁放在角落，不擋住文件。 -->
+            <span class="play-state" :class="{ corner: index === lastIndex }" aria-hidden="true">
+              <template v-if="index === lastIndex">↻ 重播</template>
+              <svg v-else viewBox="0 0 24 24"><path :d="playing ? 'M7 5h4v14H7zM13 5h4v14h-4z' : 'M8 5v14l11-7z'" /></svg>
+            </span>
+          </button>
+        </article>
+        <footer>
+          <button :disabled="!index" @click="move(-1)">← 上一頁</button
+          ><small>{{ index + 1 }} / {{ chapters.length }}</small
+          ><button v-if="index < lastIndex" @click="move(1)">下一頁 →</button
+          ><button v-else @click="album.close()">明年見 ✦</button>
+        </footer>
+      </div>
+      <aside v-show="videoOn" class="now" :style="{ '--art': `url(${photo})` }" aria-label="背景音樂">
+        <div class="song">
+          <small>音樂來源・YouTube</small>
+          <strong>See You Again</strong>
+          <p>鋼琴版　alexpianistedj</p>
+          <p class="origin">原唱 Wiz Khalifa ft. Charlie Puth</p>
         </div>
-        <div class="tools">
-          <audio ref="soundtrack" :muted="muted" loop></audio>
-          <span v-if="soundError" role="status">{{ soundError }}</span>
-          <span v-else>劍映梨花♛　/　2026</span>
-          <button v-if="trackUrl" @click="muted = !muted">{{ muted ? '開聲' : '靜音' }}</button
-          ><button @click="toggle">
-            {{
-              index === lastIndex ? '重播' : playing ? '暫停' : '播放'
-            }}</button
-          ><button aria-label="關閉回顧" @click="album.close()">✕</button>
-        </div>
-      </header>
-      <article :key="index">
-        <div class="type">
-          <span>{{ current.date }}</span>
-          <h2>{{ current.title }}</h2>
-          <p>{{ current.body }}</p>
-        </div>
-        <button
-          v-if="current.src"
-          class="photo"
-          @click="zoom"
-          aria-label="放大照片"
-        >
-          <img aria-hidden="true" class="wash" :src="current.src" alt="" />
-          <span v-if="current.id === 2" class="race">🐖　💨　🏁</span>
-          <img
-            :src="current.src"
-            :alt="current.title"
-            :class="{ fragment: current.id === 2 }"
-          /><small>放大 ↗</small>
-        </button>
-        <div v-else class="cover">
-          <em>09<span>.</span>01</em><strong>劍映梨花</strong
-          ><small>我們的第一年</small>
-        </div>
-      </article>
-      <footer>
-        <button :disabled="!index" @click="move(-1)">← 上一頁</button
-        ><small>{{ index + 1 }} / {{ chapters.length }}</small
-        ><button v-if="index < lastIndex" @click="move(1)">下一頁 →</button
-        ><button v-else @click="album.close()">明年見 ✦</button>
-      </footer>
+        <div ref="videoHost" class="video"></div>
+      </aside>
     </div>
-  </dialog>
-  <dialog
-    ref="viewer"
-    class="zoom"
-    aria-label="照片原圖"
-    @click.self="viewer.close()"
-  >
-    <div class="zoomControls">
-      <button @click="fullSize = !fullSize">
-        {{ fullSize ? '符合螢幕' : '原始尺寸' }}</button
-      ><button @click="viewer.close()">✕ 關閉</button>
-    </div>
-    <img
-      v-if="current.src"
-      :class="{ fullSize }"
-      :src="current.src"
-      :alt="current.title"
-    />
   </dialog>
 </template>
 <style scoped>
+@font-face {font-family:'Pear Title';src:url('./pear-title.woff') format('woff');font-weight:400 700;font-display:swap}
 dialog.sound-intro { width:min(92vw,420px);padding:30px 25px;border-radius:22px;border:1px solid #efce8f66;background:linear-gradient(145deg,#21395a,#101a2b);color:#fff9ec }
 .sound-intro h2 {margin:12px 0;font-size:22px}
 .sound-intro p,.sound-intro small {display:block;line-height:1.7;color:#d7e3f2}
 .sound-intro small:first-of-type {color:#f6d395;letter-spacing:2px}
 .sound-dismiss {position:absolute;right:10px;top:10px}
-.sound-intro .silent-start,.sound-intro .choose-track {display:block;width:100%;border-radius:12px;padding:12px;margin:14px 0;border:1px solid #ecc88688}
-.sound-intro .silent-start {background:#ffe2ac;color:#201b14;font-weight:700}
+.sound-intro .start-recap {display:block;width:100%;border-radius:12px;padding:12px;margin:14px 0;border:1px solid #ecc88688}
+.sound-intro .start-recap {background:#ffe2ac;color:#201b14;font-weight:700}
 .pear,
 dialog {
   font-family: 'PingFang TC', 'Microsoft JhengHei', sans-serif;
@@ -432,10 +351,29 @@ dialog {
   isolation: isolate;
   overflow: hidden;
   border-radius: 20px;
-  background: #121e34;
-  height: clamp(300px, 30vw, 420px);
+  height: clamp(318px, 28vw, 440px);
   margin-bottom: 24px;
+  color: var(--ink);
+  background: #0d1729;
+  --ink: #fff8e6;
+  --ink-soft: #e9e2d0;
+  --accent: linear-gradient(#d8402f, #a81f24);
+  --on-accent: #fff0c9;
+  --glass: #0c1528a8;
+  --line: #f6d89866;
 }
+/* 三種模式共用同一片月夜，只調整冷暖與明暗。 */
+.photo-bg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: 50% 40%;
+  filter: brightness(1.05) saturate(1.12);
+}
+[data-theme='sepia'] .photo-bg { filter: sepia(0.45) saturate(1.15) brightness(1.02); }
+[data-theme='dark'] .photo-bg { filter: none; }
 canvas,
 .text {
   position: absolute;
@@ -449,31 +387,48 @@ canvas,
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  padding-bottom: 5%;
+  padding: 0 4%;
+  text-align: center;
+  background: radial-gradient(ellipse 34% 62% at 50% 52%, #0a1326b8, transparent);
   box-sizing: border-box;
-  text-shadow: 0 2px 15px #081528;
 }
 .text p {
-  font-size: 14px;
-  letter-spacing: 0.22em;
-  color: #ffdfae;
+  font-size: clamp(16px, 1.5vw, 21px);
+  font-weight: 600;
+  letter-spacing: 0.2em;
+  color: var(--ink-soft);
   margin: 0;
 }
-.count,
-.greet {
-  display: flex;
-  font:
-    normal clamp(48px, 5.6vw, 82px)/1.1 Georgia,
-    serif;
-  gap: clamp(25px, 3.4vw, 54px);
-  text-align: center;
-  margin: 16px 0 20px;
-  font-variant-numeric: tabular-nums;
+.lanterns {position:absolute;inset:0;overflow:hidden;pointer-events:none}
+.lanterns img {position:absolute;bottom:-24%;opacity:.95}
+@media (prefers-reduced-motion:no-preference) {.lanterns img {animation:lantern-rise linear infinite}}
+@media (prefers-reduced-motion:reduce) {.lanterns img {bottom:auto;top:26%} .lanterns img:nth-child(even) {top:48%}}
+@keyframes lantern-rise {
+  0% {transform:translate(0,0);opacity:0} 9% {opacity:.95} 50% {transform:translate(16px,-280px)} 84% {opacity:.9}
+  100% {transform:translate(-8px,-560px);opacity:0}
 }
-.count small {
-  display: block;
-  font: 13px sans-serif;
-  margin-top: 6px;
+.text .toward {display:flex;align-items:baseline;gap:.4em;margin-top:2px;color:#ffe9c0}
+.toward b {font:700 1.75em/1 'Pear Title',Georgia,serif;letter-spacing:.06em;background:linear-gradient(#fff3c4,#f7c65c 55%,#e08a35);-webkit-background-clip:text;background-clip:text;color:transparent}
+.welcome {
+  margin: 12px 0 22px;
+  font-size: clamp(22px, 2.3vw, 36px);
+  font-weight: 600;
+  letter-spacing: 0.08em;
+}
+.count {
+  display: flex;
+  align-items: baseline;
+  gap: 14px;
+  margin: 16px 0 22px;
+  font-size: 15px;
+  color: var(--ink-soft);
+  font-variant-numeric: tabular-nums lining-nums;
+}
+.count b {
+  margin-right: 4px;
+  font: 400 clamp(40px, 4.3vw, 66px)/1.1 'Pear Title', Georgia, serif;
+  color: #ffe3a3;
+  text-shadow: 0 0 22px #ffcf7a66;
 }
 button {
   font: inherit;
@@ -492,12 +447,13 @@ button {
 }
 .actions button {
   border-radius: 22px;
-  background: #111e3580;
-  border: 1px solid #fdf3d84d;
+  background: var(--glass);
+  border: 1px solid var(--line);
+  color: var(--ink);
 }
 .actions button:first-child {
-  background: #ffe2b7;
-  color: #252034;
+  background: var(--accent);
+  color: var(--on-accent);
   padding-inline: 20px;
   font-weight: 600;
 }
@@ -593,8 +549,7 @@ article {
   color: #ecedf7;
   margin: 0;
 }
-.photo,
-.cover {
+.photo {
   position: relative;
   display: grid;
   place-items: center;
@@ -621,46 +576,35 @@ article {
   opacity: 0.38;
   transform: scale(1.14);
 }
-.photo .fragment {
-  max-height: 48%;
-  max-width: 48%;
-  transform: translateY(24%) rotate(-5deg);
-  border: 6px solid white;
-  box-shadow: 0 14px 34px #07102466;
-}
-.race {
+.play-state {
   position: absolute;
-  top: 14%;
-  font-size: clamp(22px, 4vw, 36px);
+  display: grid;
+  place-items: center;
+  width: 76px;
+  height: 76px;
+  border-radius: 50%;
+  background: #091021c7;
+  border: 1.5px solid #ffffffb3;
+  box-sizing: border-box;
+  opacity: 0;
+  transform: scale(0.86);
+  transition: opacity 0.2s, transform 0.2s;
 }
-.photo small {
-  position: absolute;
-  right: 8px;
-  bottom: 8px;
-  background: #091021ce;
-  border-radius: 15px;
-  padding: 5px 10px;
+.play-state svg { width: 38px; fill: #fff; }
+.photo.paused .play-state { opacity: 1; transform: none; }
+.play-state.corner {
+  right: 12px;
+  bottom: 12px;
+  width: auto;
+  height: auto;
+  padding: 7px 14px;
+  border-radius: 20px;
+  font-size: 14px;
+  opacity: 1;
+  transform: none;
 }
-.cover {
-  align-content: center;
-  gap: 10px;
-  background: repeating-radial-gradient(
-    circle at 50% 50%,
-    transparent 0 18px,
-    #ffdeae28 19px,
-    transparent 20px 30px
-  );
-}
-.cover em {
-  font: italic clamp(78px, 10vw, 138px) Georgia;
-  color: var(--tint);
-}
-.cover strong {
-  font-size: 28px;
-  letter-spacing: 0.25em;
-}
-.cover small {
-  letter-spacing: 0.4em;
+@media (hover: hover) {
+  .photo:hover .play-state, .photo:focus-visible .play-state { opacity: 0.9; transform: none; }
 }
 footer {
   border-top: 1px solid #ffffff30;
@@ -668,35 +612,6 @@ footer {
 }
 footer small {
   letter-spacing: 0.2em;
-}
-.zoom {
-  width: 100vw;
-  height: 100dvh;
-  overflow: auto;
-  text-align: center;
-}
-.zoom img.fullSize {
-  max-width: none;
-  max-height: none;
-}
-.zoomControls {
-  position: sticky;
-  top: 6px;
-  left: 0;
-  display: flex;
-  justify-content: center;
-  gap: 10px;
-}
-.zoom button {
-  margin: 4px;
-  background: #162038;
-  border-radius: 24px;
-}
-.zoom img {
-  display: block;
-  margin: auto;
-  max-width: 98vw;
-  max-height: calc(100dvh - 60px);
 }
 @media (prefers-reduced-motion: no-preference) {
   article {
@@ -711,14 +626,10 @@ footer small {
 }
 @media (max-width: 720px) {
   .pear {
-    height: 320px;
-  }
-  .count {
-    font-size: clamp(32px, 10vw, 52px);
-    gap: 4vw;
+    height: 386px;
   }
   .text {
-    padding-bottom: 62px;
+    align-items:center;justify-content:flex-end;padding:0 4px 22px;
   }
   .text p {
     font-size: 12px;
@@ -789,89 +700,123 @@ footer small {
     margin-top: 0;
   }
 }
-.letter {
-  width: min(94vw, 640px);
-  max-height: 90dvh;
-  overflow: auto;
-  border-radius: 20px;
-  background: #142139;
-  color: #f3f1eb;
-  border: 1px solid #ffe0a840;
+.text h2 {
+  margin: 8px 0 0;
+  font: 700 clamp(36px, 4.2vw, 66px)/1.28 'Pear Title','Noto Serif TC',serif;
+  letter-spacing: .1em;
 }
-.paper {
-  padding: clamp(20px, 5vw, 46px);
-  background: radial-gradient(
-    ellipse 85% 260px at 90% 0%,
-    #51506b99,
-    transparent
-  );
-  font-size: 16px;
-  line-height: 1.92;
+dialog.celebration {width:100vw;height:100dvh;overflow:hidden;background:#0d1729}
+.stage-bg {position:absolute;inset:-20px;width:calc(100% + 40px);height:calc(100% + 40px);object-fit:cover;object-position:74% 0;filter:blur(2px) brightness(.72)}
+.moment {
+  position:absolute;inset:0;display:grid;place-items:center;align-content:center;
+  text-align:center;color:#fffaf0;pointer-events:none;
 }
-.dismiss {
-  position: sticky;
-  top: 10px;
-  float: right;
-  background: #152139;
-  border-radius: 50%;
-  line-height: 1;
-  padding: 12px;
+.moment svg {grid-area:1/1;width:min(88vw,74dvh);overflow:visible;filter:drop-shadow(0 0 18px #ffe3a83d)}
+.bud-line {fill:#fff8e60d;stroke:#fff3d659;stroke-width:.4;stroke-dasharray:.1 1.6;stroke-linecap:round}
+.bloom {
+  fill:url(#pear-bloom);stroke:#b9c3b8;stroke-width:.25;opacity:0;transform:scale(.3) rotate(-14deg);
+  transition:transform 1.2s cubic-bezier(.2,.9,.3,1),opacity .5s
 }
-.letter .date {
-  font-size: 12px;
-  color: #f2d6a8;
-  letter-spacing: 0.12em;
-  padding-top: 5px;
+.bloom.open {opacity:1;transform:none}
+.stamen path {stroke:#d9c67f;stroke-width:.35} .stamen circle {fill:#c4687a}
+.heart {fill:#14253c;stroke:#f3dcae;stroke-width:.5}
+.moment strong {
+  grid-area:1/1;font:400 min(21vw,17.5dvh)/1 'Pear Title',Georgia,serif;
+  font-variant-numeric:lining-nums;color:#ffedbe
 }
-.letter h2 {
-  font:
-    600 clamp(21px, 4.7vw, 30px)/1.5 'Songti TC',
-    serif;
-  margin: 20px 0;
+.finale strong {grid-area:auto;font-size:min(27vw,34dvh);text-shadow:0 2px 30px #0d1729}
+.moment p {margin:0;font:700 clamp(30px,6vw,64px)/1.4 'Pear Title','Noto Serif TC',serif;letter-spacing:.28em;text-indent:.28em;text-shadow:0 2px 18px #0d1729}
+.leave-stage {position:absolute;right:16px;top:max(16px,env(safe-area-inset-top));width:44px;height:44px;padding:0;color:#fff;background:#0f1c30b0;border:1px solid #f3dcae55;border-radius:50%}
+@media(prefers-reduced-motion:no-preference){
+  .moment strong {animation:arrive .35s ease-out both}
+  .finale p {animation:arrive .9s .4s ease-out both}
 }
-.letter h3,
-.letter .blessing {
-  color: #ffe0a8;
-  font-size: 17px;
-  margin: 28px 0 12px;
-  text-wrap: balance;
+@media(prefers-reduced-motion:reduce){.bloom{transition:none}}
+@keyframes arrive {from{opacity:0;transform:scale(1.18)} to{opacity:1;transform:scale(1)}}
+@media(max-width:720px){
+  .text h2 {font-size:36px}
+  .photo-bg {object-position:80% 0}
+  .text {background:linear-gradient(transparent 30%,#0a1326d9 62%)}
+  .text p {font-size:15px}
+  .count {margin:8px 0 14px;gap:9px;font-size:14px}
+  .count b {font-size:35px;margin-right:2px}
+  .actions button,.actions button:first-child {padding:10px 12px}
 }
-.letter p {
-  margin: 14px 0;
-  color: #eef0f6;
+/* 音樂側欄與回顧同框同高。YouTube 規定播放器至少 200 x 200，且要看得見、不可遮蔽。 */
+.album-shell.with-video {display:flex;width:min(96vw,1180px);height:min(86dvh,650px);border-radius:24px;overflow:hidden}
+.with-video .book {flex:1;min-width:0;width:auto;height:100%;border-radius:0}
+.now {
+  flex:none;display:flex;flex-direction:column;justify-content:space-between;box-sizing:border-box;
+  width:236px;padding:18px;color:#fff3d6;border-left:1px solid #ffffff1f;
+  background:linear-gradient(#14203a26 20%,#14203ae6 58%,#182641),var(--art) 79% 0 / auto 78% no-repeat #182641
 }
-.names {
-  display: grid;
-  grid-template-columns: repeat(4, 1fr);
-  gap: 8px 2px;
-  background: #ffffff09;
-  border-block: 1px solid #ffe1ad30;
-  padding: 15px 0;
-  text-align: center;
-  font-size: 15px;
+.video {flex:none;width:200px;height:200px;border-radius:14px;overflow:hidden;background:#08132b}
+.video :deep(iframe) {display:block;width:100%;height:100%;border:0}
+.song {margin-top:auto;padding-bottom:16px}
+.song strong {display:block;margin:4px 0 6px;font:600 23px/1.25 Georgia,'Times New Roman',serif;letter-spacing:.02em}
+.song p {margin:0;font-size:13px;line-height:1.7;color:#f3e6c6}
+.song .origin {font-size:12px;color:#c9cfdb}
+.song small {font-size:12px;letter-spacing:.08em;color:#f6d898}
+/* 直式與手機：側欄改成底部一列。 */
+@media (max-width:900px) and (min-height:481px) {
+  .album-shell.with-video {flex-direction:column;width:min(100vw,720px);height:min(100dvh,980px)}
+  .with-video .book {width:100%;height:auto;min-height:0}
+  .now {flex-direction:row-reverse;justify-content:flex-end;align-items:center;gap:18px;width:100%;height:224px;padding:12px;border-left:0;border-top:1px solid #ffffff1f;background:linear-gradient(90deg,#182641 45%,#18264166),var(--art) 80% 20% / cover}
+  .song {margin:0;padding:0;min-width:0}
+  .song strong {font-size:20px}
+  .with-video article {grid-template-rows:minmax(110px,1fr) auto;gap:8px}
 }
-.names span {
-  white-space: nowrap;
+@media (max-width:720px) and (min-height:481px) {
+  .album-shell.with-video {height:100dvh;border-radius:0}
+  .with-video .type p {font-size:14px;line-height:1.55}
 }
-.signature {
-  text-align: right;
-  letter-spacing: 0.12em;
+@media (max-height:480px) {
+  .album-shell.with-video {width:100vw;height:100dvh;border-radius:0}
+  .now {width:224px;padding:12px}
+  .song {padding-bottom:8px} .song strong {font-size:18px;margin:6px 0 2px} .song .origin {display:none}
 }
-.finish {
-  display: block;
-  margin: 26px auto 0;
-  border: 1px solid #ffe1ad55;
-  border-radius: 30px;
-  font-size: 14px;
-  padding: 6px 20px;
+.album-shell {position:relative}
+.close-album {position:absolute;z-index:2;right:14px;top:14px;display:grid;place-items:center;width:40px;height:40px;padding:0;border-radius:50%;color:#fff;font-size:17px;background:#0c1526b8;border:1px solid #ffffff4d}
+.album-shell:not(.with-video) .tools {padding-right:44px}
+@media (max-width:900px) and (min-height:481px) {.album-shell .tools {padding-right:44px}}
+/* 標題依欄寬縮放並固定一行，避免在詞中間斷行（最長約 10 個字）。 */
+.type {container-type:inline-size}
+.book .type h2 {font-size:clamp(20px,9.8cqi,42px);white-space:nowrap;text-wrap:nowrap}
+.book .type p + p {margin-top:.4em}
+.book .type p span {display:inline-block;font:inherit;color:inherit;letter-spacing:normal}
+.book .type p {word-break:keep-all;overflow-wrap:anywhere;line-break:strict;text-wrap:pretty}
+/* 較矮的手機：縮小照片與字級，讓長文字不用捲動。 */
+@media (max-width:720px) and (min-height:481px) and (max-height:700px) {
+  .with-video article {grid-template-rows:minmax(70px,1fr) auto}
+  .book .type h2 {font-size:26px;margin:2px 0 4px}
+  .book .type p {font-size:13.5px;line-height:1.5}
+  .with-video .type {padding:0 0 4px}
+  .sign {margin-top:2px;font-size:13px}
 }
-@media (max-width: 480px) {
-  .names {
-    grid-template-columns: repeat(3, 1fr);
-    font-size: 14px;
-  }
-  .paper {
-    font-size: 15px;
-  }
+/* 感謝名單：直接排在月夜上。 */
+.photo {container-type:size}
+.photo.fill .wash {filter:none;opacity:1;transform:none;object-position:78% 40%}
+.photo.fill:has(.names) .wash {filter:brightness(.52)}
+.names {position:relative;display:grid;grid-template-columns:repeat(3,1fr);gap:clamp(8px,4.6cqh,26px) 8px;width:min(92%,460px);text-align:center;color:#fff0c9;font-size:clamp(14px,min(4.6cqw,8cqh),22px);font-weight:600;letter-spacing:.06em;text-shadow:0 1px 10px #081226}
+.names span {white-space:nowrap}
+.sign {display:flex;align-items:center;justify-content:flex-end;gap:8px;margin-top:10px;letter-spacing:.12em;color:var(--tint)}
+.photo.fill:has(.names) .play-state {right:12px;bottom:12px;width:46px;height:46px}
+.photo.fill:has(.names) .play-state svg {width:24px}
+/* 字多的頁面縮小字級與間距，讓整頁不用捲動。 */
+.book .type.long p {font-size:15px;line-height:1.6}
+.book .type.long p + p {margin-top:.3em}
+.book .type.long h2 {margin:8px 0 10px}
+@media (max-width:720px) and (min-height:481px) {.book .type.long p {font-size:13.5px;line-height:1.5}}
+@media (max-width:720px) and (min-height:481px) and (max-height:700px) {
+  .book .type.long p {font-size:12.5px;line-height:1.4}
+  .book .type.long p + p {margin-top:.15em}
+  .book .type.long h2 {font-size:22px;margin:0 0 2px}
+}
+@media (max-height:480px) {
+  .book .type p {font-size:13px;line-height:1.45}
+  .book .type.long p {font-size:12px;line-height:1.36}
+  .book .type.long p + p {margin-top:.1em}
+  .book .type.long h2 {font-size:19px;margin:0 0 2px}
+  .book .type > span {font-size:14px}
 }
 </style>
