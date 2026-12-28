@@ -1,5 +1,5 @@
 <script setup>
-import { christmasSeason, readDecorations } from './season.js';
+import { recapSeason, christmasSeason, readDecorations } from './season.js';
 import { ref, computed, onMounted, onUnmounted, nextTick, provide, watch, defineAsyncComponent } from 'vue';
 import { useTheme } from 'vuetify';
 import {
@@ -69,6 +69,8 @@ const ReleaseNotesPage = lazyPage(() => import('./pages/ReleaseNotesPage.vue'));
 import releaseNotes from './content/release-notes.json';
 
 const decorations = ref(readDecorations());
+const recapActive = ref(recapSeason());
+provide('recapActive', computed(() => decorations.value && recapActive.value));
 const inSeason = ref(christmasSeason());
 const christmas = computed(() => decorations.value && inSeason.value);
 provide('christmas', christmas);
@@ -83,6 +85,7 @@ let seasonTimer;
 function refreshSeason() {
   clearTimeout(seasonTimer);
   const now = Date.now();
+  recapActive.value = recapSeason(now);
   inSeason.value = christmasSeason(now);
   seasonTimer = setTimeout(refreshSeason, 86400000 - (now + 28800000) % 86400000);
 }
@@ -569,8 +572,8 @@ function skipToMain() {
                 :append-icon="colorTheme === name ? mdiCheck : undefined"
                 @click="chooseTheme(name)"
               />
-              <v-list-item title="聖誕佈景" role="switch" :aria-checked="decorations"
-                :subtitle="(decorations ? '開啟' : '關閉') + ' · 台灣時間 12/1–12/27'"
+              <v-list-item :title="recapActive ? '跨年佈景' : '聖誕佈景'" role="switch" :aria-checked="decorations"
+                :subtitle="(decorations ? '開啟' : '關閉') + (recapActive ? ' · 台灣時間 12/28–1/3' : ' · 台灣時間 12/1–12/27')"
                 :append-icon="decorations ? mdiCheck : undefined" @click="toggleDecorations" />
               <p class="display-menu-heading">字級</p>
               <v-list-item

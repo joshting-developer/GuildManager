@@ -1,9 +1,11 @@
 <script setup>
-import { inject, ref, watch } from 'vue';
+import { defineAsyncComponent, inject, ref, watch } from 'vue';
 import WinterTown from '../components/WinterTown.vue';
 import SantaCabin from '../components/SantaCabin.vue';
 import MonthCalendar from './MonthCalendar.vue';
 
+const PearRecap = defineAsyncComponent(() => import('../recap/PearRecap.vue'));
+const recapActive = inject('recapActive', false);
 const active = ref('');
 const recent = inject('recentVideoUpload', null);
 const cardsEnabled = inject('battleCardsEnabled', false);
@@ -13,6 +15,7 @@ const christmas = inject('christmas', null);
 watch(() => christmas?.value, () => { active.value = ''; });
 </script>
 <template>
+  <PearRecap v-if="recapActive" />
   <section class="page-heading" aria-labelledby="calendar-home-title">
     <div>
       <p class="eyebrow">GUILD CALENDAR</p>
