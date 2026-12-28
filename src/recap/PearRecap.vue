@@ -106,6 +106,15 @@ const lanterns = [[6,58,34,6],[17,38,42,25],[29,30,48,40],[66,32,46,12],[74,46,3
 const intro = ref();
 const soundError = ref('');
 const muted = ref(false);
+const volume = ref(readVolume());
+// iPhone 與 iPad 不開放網頁調音量，只提供靜音，音量用機身按鍵。
+const fixedVolume = /iP(hone|ad|od)/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+function readVolume() {
+  try {
+    const saved = Number.parseInt(localStorage.getItem('guild-recap-volume'), 10);
+    return saved > 0 && saved <= 100 ? saved : 30;
+  } catch { return 30; }
+}
 // See You Again 鋼琴版。YouTube 播放器必須看得見，所以放在回顧卡片外側。
 const videoId = '2TGyHJWwfwU';
 const videoHost = ref();
@@ -119,7 +128,7 @@ function stopMusic() {
 function startMusic() {
   videoOn.value = true;
   video = youtubePlayer(videoHost.value, videoId, {
-    volume: 30,
+    volume: volume.value,
     onError() {
       stopMusic();
       soundError.value = '音樂無法播放，已改為靜音觀看。';
@@ -128,6 +137,15 @@ function startMusic() {
   video.play();
 }
 watch(muted, (value) => video?.setMuted(value));
+// 拉到底等於靜音，再往上拉就恢復。
+function changeVolume(event) {
+  const value = Number(event.target.value);
+  muted.value = !value;
+  if (!value) return;
+  volume.value = value;
+  video?.setVolume(value);
+  try { localStorage.setItem('guild-recap-volume', String(value)); } catch { /* 無法儲存時只影響這次觀看 */ }
+}
 function closeAlbum() {
   playing.value = false;
   stopMusic();
@@ -282,7 +300,6 @@ onUnmounted(() => {
           <div class="tools">
             <span v-if="soundError" role="status">{{ soundError }}</span>
             <span v-else>劍映梨花♛　/　2026</span>
-            <button v-if="videoOn" @click="muted = !muted">{{ muted ? '開聲' : '靜音' }}</button>
           </div>
         </header>
         <article :key="index">
@@ -325,6 +342,26 @@ onUnmounted(() => {
           <strong>See You Again</strong>
           <p>鋼琴版　alexpianistedj</p>
           <p class="origin">原唱 Wiz Khalifa ft. Charlie Puth</p>
+          <div class="volume">
+            <button :aria-label="muted ? '開啟聲音' : '靜音'" :aria-pressed="muted" @click="muted = !muted">
+              <svg viewBox="0 0 24 24" aria-hidden="true">
+                <path d="M4 9v6h4l5 4V5L8 9z" fill="currentColor" />
+                <path :d="muted ? 'M16.5 9.5l5 5m0-5l-5 5' : 'M16 8.8a4.5 4.5 0 0 1 0 6.4M18.6 6.2a8.2 8.2 0 0 1 0 11.6'" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" />
+              </svg>
+              <span v-if="fixedVolume">{{ muted ? '開啟聲音' : '靜音' }}</span>
+            </button>
+            <input
+              v-if="!fixedVolume"
+              type="range"
+              min="0"
+              max="100"
+              :value="muted ? 0 : volume"
+              :style="{ '--level': `${muted ? 0 : volume}%` }"
+              aria-label="音量"
+              @input="changeVolume"
+              @keydown.stop
+            />
+          </div>
         </div>
         <div ref="videoHost" class="video"></div>
       </aside>
@@ -747,22 +784,34 @@ dialog.celebration {width:100vw;height:100dvh;overflow:hidden;background:#0d1729
 .with-video .book {flex:1;min-width:0;width:auto;height:100%;border-radius:0}
 .now {
   flex:none;display:flex;flex-direction:column;justify-content:space-between;box-sizing:border-box;
-  width:236px;padding:18px;color:#fff3d6;border-left:1px solid #ffffff1f;
+  width:300px;padding:18px;color:#fff3d6;border-left:1px solid #ffffff1f;
   background:linear-gradient(#14203a26 20%,#14203ae6 58%,#182641),var(--art) 79% 0 / auto 78% no-repeat #182641
 }
-.video {flex:none;width:200px;height:200px;border-radius:14px;overflow:hidden;background:#08132b}
+.video {flex:none;width:100%;height:200px;border-radius:14px;overflow:hidden;background:#08132b}
 .video :deep(iframe) {display:block;width:100%;height:100%;border:0}
 .song {margin-top:auto;padding-bottom:16px}
 .song strong {display:block;margin:4px 0 6px;font:600 23px/1.25 Georgia,'Times New Roman',serif;letter-spacing:.02em}
 .song p {margin:0;font-size:13px;line-height:1.7;color:#f3e6c6}
 .song .origin {font-size:12px;color:#c9cfdb}
 .song small {font-size:12px;letter-spacing:.08em;color:#f6d898}
+/* 音量：整條都能拖，手指也好按。 */
+.volume {display:flex;align-items:center;gap:10px;margin-top:10px}
+.volume button {flex:none;display:flex;align-items:center;justify-content:center;gap:8px;min-width:44px;height:44px;padding:0 11px;border-radius:22px;color:#fff3d6;font-size:14px;background:#ffffff1f;border:1px solid #ffffff38}
+.volume svg {width:22px;height:22px}
+.volume input {flex:1;min-width:0;height:44px;margin:0;cursor:pointer;appearance:none;-webkit-appearance:none;background:none}
+.volume input::-webkit-slider-runnable-track {height:8px;border-radius:4px;background:linear-gradient(90deg,#f6d898 var(--level),#ffffff3d var(--level))}
+.volume input::-moz-range-track {height:8px;border-radius:4px;background:linear-gradient(90deg,#f6d898 var(--level),#ffffff3d var(--level))}
+.volume input::-webkit-slider-thumb {-webkit-appearance:none;width:24px;height:24px;margin-top:-8px;border-radius:50%;background:#fff8e6;box-shadow:0 1px 6px #0009}
+.volume input::-moz-range-thumb {width:24px;height:24px;border:0;border-radius:50%;background:#fff8e6;box-shadow:0 1px 6px #0009}
+.volume input:focus-visible {outline:2px solid #f6d898;outline-offset:2px;border-radius:12px}
 /* 直式與手機：側欄改成底部一列。 */
 @media (max-width:900px) and (min-height:481px) {
   .album-shell.with-video {flex-direction:column;width:min(100vw,720px);height:min(100dvh,980px)}
   .with-video .book {width:100%;height:auto;min-height:0}
   .now {flex-direction:row-reverse;justify-content:flex-end;align-items:center;gap:18px;width:100%;height:224px;padding:12px;border-left:0;border-top:1px solid #ffffff1f;background:linear-gradient(90deg,#182641 45%,#18264166),var(--art) 80% 20% / cover}
-  .song {margin:0;padding:0;min-width:0}
+  .song {flex:1;margin:0;padding:0;min-width:0}
+  .video {width:200px}
+  .volume {max-width:320px;gap:8px}
   .song strong {font-size:20px}
   .with-video article {grid-template-rows:minmax(110px,1fr) auto;gap:8px}
 }
@@ -772,8 +821,9 @@ dialog.celebration {width:100vw;height:100dvh;overflow:hidden;background:#0d1729
 }
 @media (max-height:480px) {
   .album-shell.with-video {width:100vw;height:100dvh;border-radius:0}
-  .now {width:224px;padding:12px}
+  .now {width:226px;padding:12px}
   .song {padding-bottom:8px} .song strong {font-size:18px;margin:6px 0 2px} .song .origin {display:none}
+  .song p {line-height:1.4} .volume {margin-top:4px}
 }
 .album-shell {position:relative}
 .close-album {position:absolute;z-index:2;right:14px;top:14px;display:grid;place-items:center;width:40px;height:40px;padding:0;border-radius:50%;color:#fff;font-size:17px;background:#0c1526b8;border:1px solid #ffffff4d}

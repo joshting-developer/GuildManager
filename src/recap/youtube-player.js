@@ -60,6 +60,10 @@ export function youtubePlayer(host, videoId, { volume, onError }) {
       muted = value;
       if (ready && !closed) muted ? player.mute() : player.unMute();
     },
+    setVolume(value) {
+      volume = value;
+      if (ready && !closed) player.setVolume(volume);
+    },
     restart() { if (ready && !closed) player.seekTo(0, true); },
     destroy() {
       closed = true;
