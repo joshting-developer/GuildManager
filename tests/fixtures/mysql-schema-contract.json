@@ -13,6 +13,9 @@
     "battle_sync_requests",
     "battle_uploads",
     "card_video_owners",
+    "discord_applications",
+    "discord_oauth_settings",
+    "discord_sessions",
     "discord_settings",
     "duties",
     "event_batch_items",
@@ -408,6 +411,30 @@
       "video_id",
       "member_uid",
       "awarded"
+    ],
+    "discord_sessions": [
+      "token_hash",
+      "discord_id",
+      "username",
+      "expires_at"
+    ],
+    "discord_applications": [
+      "discord_id",
+      "username",
+      "request_id",
+      "member_uid",
+      "status",
+      "approved",
+      "proof_file_id",
+      "submitted_at",
+      "reviewed_at",
+      "reviewed_by"
+    ],
+    "discord_oauth_settings": [
+      "id",
+      "client_id",
+      "encrypted_secret",
+      "revision"
     ]
   },
   "foreignKeys": [
@@ -424,6 +451,8 @@
     "battle_uploads.image_file_id.file_metadata.id",
     "card_video_owners.member_uid.members.uid",
     "card_video_owners.video_id.event_video_submissions.id",
+    "discord_applications.member_uid.members.uid",
+    "discord_applications.proof_file_id.file_metadata.id",
     "event_batch_items.batch_request_id.event_batches.request_id",
     "event_batch_items.event_id.scheduled_events.id",
     "event_dates.event_id.scheduled_events.id",

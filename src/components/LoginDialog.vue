@@ -1,8 +1,10 @@
 <script setup>
+import { VDivider } from 'vuetify/components';
 import { ref, watch, nextTick } from 'vue';
 import { mdiClose, mdiLogin } from '@mdi/js';
 const props = defineProps({
   modelValue: Boolean,
+  discordEnabled: Boolean,
   busy: Boolean,
   error: String,
   initialMode: { type: String, default: 'member' },
@@ -58,7 +60,9 @@ function submit() {
       <div class="login-heading">
         <div>
           <h2 id="login-title">登入幫會平台</h2>
-          <p>{{ mode === 'member' ? '輸入通行密碼，使用報名與數據分析' : '使用管理者帳號登入' }}</p>
+          <p v-if="mode === 'manager'">使用管理者帳號登入</p>
+          <p v-else-if="discordEnabled">使用 Discord 或成員通行密碼登入</p>
+          <p v-else>輸入通行密碼，使用報名與數據分析</p>
         </div>
         <v-btn
           variant="text"
@@ -72,6 +76,12 @@ function submit() {
         <v-tab value="member" :disabled="busy">成員登入</v-tab>
         <v-tab value="manager" :disabled="busy">管理者登入</v-tab>
       </v-tabs>
+      <template v-if="mode === 'member' && discordEnabled">
+        <v-btn href="/api/auth/discord/start" block color="primary" variant="tonal" :disabled="busy">
+          使用 Discord 登入
+        </v-btn>
+        <v-divider class="my-4 text-medium-emphasis text-body-2">或</v-divider>
+      </template>
       <form @submit.prevent="submit">
         <v-text-field
           v-if="mode === 'manager'"

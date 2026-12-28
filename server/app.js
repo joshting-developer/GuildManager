@@ -21,7 +21,10 @@ import { EventVideoError } from '../src/domain/event-videos.js';
 import { LotteryError } from '../src/domain/lottery.js';
 import { withDefaultLineupEvent } from '../src/domain/lineup-index.js';
 
-export function createApp(repository, { authNow, notifier = null, log = console, isStopping = () => false, healthTimeoutMs = 2000, httpConfig = createHttpConfig() } = {}) {
+export function createApp(repository, {
+  authNow, notifier = null, log = console, isStopping = () => false, healthTimeoutMs = 2000,
+  httpConfig = createHttpConfig(), discordOAuth,
+} = {}) {
   const app = express();
   app.set('trust proxy', httpConfig.trustProxy);
   if (httpConfig.staticDir) assertStaticBuild(httpConfig.staticDir);
@@ -94,8 +97,12 @@ export function createApp(repository, { authNow, notifier = null, log = console,
   app.use('/api/battle-records', express.json({ limit: '10mb' }));
   app.use('/api/admin/platform-settings', express.json({ limit: '360kb' }));
   app.use('/api/lottery', express.json({ limit: '128kb' }));
-  app.use(express.json({ limit: '16kb' }));
-  installAuth(app, repository, { now: authNow, secureCookies: httpConfig.secureCookies });
+  // Parse proof images only after validating the applicant cookie and CSRF token.
+  const smallJson = express.json({ limit: '16kb' });
+  app.use((request, response, next) => request.path === '/api/auth/discord/apply'
+    ? next() : smallJson(request, response, next));
+  const origin = httpConfig.allowedOrigins[0];
+  installAuth(app, repository, { discordOAuth, origin, now: authNow, secureCookies: httpConfig.secureCookies });
   const attendanceAccess = (request, roles) => ({ assertAccess: async () => {
     const session = await repository.getSession(request.sessionToken);
     if (!session || !roles.includes(session.user.role)) throw new AuthError(403, 'MANAGEMENT_REQUIRED', '請重新登入有權限的管理帳號');
@@ -110,6 +117,41 @@ export function createApp(repository, { authNow, notifier = null, log = console,
   app.post('/api/inner-power/attack/members/:uid/configs', async (request, response) => response.json(await repository.saveAttackInnerPowerConfig(request.params.uid, null, request.body, attendanceAccess(request, ['admin', 'manager', 'member']))));
   app.patch('/api/inner-power/attack/members/:uid/configs/:id', async (request, response) => response.json(await repository.saveAttackInnerPowerConfig(request.params.uid, request.params.id, request.body, attendanceAccess(request, ['admin', 'manager', 'member']))));
   app.delete('/api/inner-power/attack/members/:uid/configs/:id', async (request, response) => response.json(await repository.deleteAttackInnerPowerConfig(request.params.uid, request.params.id, request.body, attendanceAccess(request, ['admin', 'manager', 'member']))));
+  app.get('/api/auth/discord/choices', async (request, response) => {
+    if (!['new', 'rejected'].includes(request.applicant?.status))
+      throw new AuthError(403, 'APPLICANT_REQUIRED', '請先使用 Discord 登入並確認申請狀態');
+    response.json(await repository.discordChoices(request.query));
+  });
+  app.post('/api/auth/discord/apply', express.json({ limit: '6mb' }), async (request, response) => {
+    const assertApplicant = async () => {
+      const session = await repository.getSession(request.sessionToken, { includeApplicant: true });
+      if (!session?.applicant || !request.applicant || session.applicant.id !== request.applicant.id)
+        throw new AuthError(403, 'APPLICANT_REQUIRED', '請重新使用 Discord 登入');
+      return session.applicant;
+    };
+    response.json(await repository.submitDiscordApplication(request.body, { assertApplicant }));
+  });
+  app.get('/api/admin/discord-applications', async (request, response) => {
+    response.json(await repository.listDiscordApplications(Number(request.query.page ?? 1), request.query.status));
+  });
+  app.delete('/api/admin/discord-applications/:id', async (request, response) => {
+    response.json(await repository.unlinkDiscord(request.params.id, request.body, attendanceAccess(request, ['admin'])));
+  });
+  app.get('/api/admin/discord-applications/:id/proof', async (request, response) => {
+    const proof = await repository.getDiscordProof(request.params.id, fileAccess(request, ['admin']));
+    response.set({ 'X-Content-Type-Options': 'nosniff', 'Content-Security-Policy': "default-src 'none'; sandbox",
+      'Cross-Origin-Resource-Policy': 'same-origin' }).type(proof.mimeType).send(proof.bytes);
+  });
+  app.patch('/api/admin/discord-applications/:id', async (request, response) => {
+    response.json(await repository.reviewDiscordApplication(request.params.id, request.body, attendanceAccess(request, ['admin'])));
+  });
+  app.get('/api/admin/discord-oauth', async (_request, response) => {
+    response.json({ ...await repository.getDiscordOAuthSettings(), redirectUri: origin + '/api/auth/discord/callback' });
+  });
+  app.patch('/api/admin/discord-oauth', async (request, response) => {
+    const settings = await repository.saveDiscordOAuthSettings(request.body, attendanceAccess(request, ['admin']));
+    response.json({ ...settings, redirectUri: origin + '/api/auth/discord/callback' });
+  });
   app.get('/api/admin/discord-settings', async (_request, response) => response.json(await repository.getDiscordSettings()));
   app.patch('/api/admin/discord-settings', async (request, response) => {
     response.json(await repository.saveDiscordSettings(request.body, attendanceAccess(request, ['admin'])));

@@ -20,6 +20,9 @@ services:
       R2_SECRET_ACCESS_KEY: ${R2_SECRET_ACCESS_KEY:-}
       R2_REGION: ${R2_REGION:-auto}
       # Optional; read from an untracked .env file next to compose.yaml.
+      DISCORD_SETTINGS_KEY: ${DISCORD_SETTINGS_KEY:-}
+      DISCORD_CLIENT_ID: ${DISCORD_CLIENT_ID:-}
+      DISCORD_CLIENT_SECRET: ${DISCORD_CLIENT_SECRET:-}
       DISCORD_WEBHOOK_LEAVE: ${DISCORD_WEBHOOK_LEAVE:-}
       DISCORD_WEBHOOK_MEMBER: ${DISCORD_WEBHOOK_MEMBER:-}
     networks: [default, side-project]
@@ -27,6 +30,7 @@ services:
       - '127.0.0.1:3001:3001'
     volumes:
       - ./server:/app/server
+      - discord_settings:/app/.local/discord
       - ./src/domain:/app/src/domain
     healthcheck:
       test:
@@ -62,6 +66,8 @@ services:
       api:
         condition: service_healthy
     init: true
+volumes:
+  discord_settings:
 networks:
   side-project:
     external: true

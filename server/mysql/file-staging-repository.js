@@ -27,6 +27,7 @@ export function createFileStagingRepository(db) {
           AND NOT EXISTS (SELECT 1 FROM battle_records b WHERE b.csv_file_id=f.id)
           AND NOT EXISTS (SELECT 1 FROM battle_uploads u WHERE u.image_file_id=f.id)
           AND NOT EXISTS (SELECT 1 FROM platform_settings p WHERE p.icon_file_id=f.id)
+          AND NOT EXISTS (SELECT 1 FROM discord_applications d WHERE d.proof_file_id=f.id)
           ORDER BY f.created_at,f.id LIMIT ? FOR UPDATE SKIP LOCKED`).all(bucket, cutoff, limit);
         for (const file of orphans) {
           await db.prepare("INSERT INTO file_staging (id,bucket,object_key,state,expires_at) VALUES (?,?,?,'deleting',0)")

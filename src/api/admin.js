@@ -27,6 +27,11 @@ export function createAdminClient({ fetchImpl = sessionFetch } = {}) {
     return data;
   }
   return {
+    getDiscordOAuth: () => call('discord-oauth'),
+    saveDiscordOAuth: input => call('discord-oauth', 'PATCH', input),
+    listDiscordApplications: (page, status) => call('discord-applications?' + new URLSearchParams({ page, status })),
+    unlinkDiscord: (id, uid) => call('discord-applications/' + encodeURIComponent(id), 'DELETE', { uid }),
+    reviewDiscordApplication: (id, uid, status) => call('discord-applications/' + encodeURIComponent(id), 'PATCH', { uid, status }),
     getDiscordSettings: () => call('discord-settings'),
     saveDiscordSettings: input => call('discord-settings', 'PATCH', input),
     testDiscord: channel => call('discord-settings/test', 'POST', { channel }),

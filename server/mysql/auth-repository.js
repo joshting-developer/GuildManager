@@ -216,7 +216,30 @@ export function createAuthRepository(db, { now = Date.now } = {}) {
         expiresAt,
       };
     },
-    async getSession(token) {
+    async authenticateDiscord({ id, username }) {
+      const token = 'dc.' + randomBytes(32).toString('base64url');
+      const expiresAt = now() + SESSION_SECONDS * 1000;
+      await db.transaction(async () => {
+        await db.prepare('DELETE FROM discord_sessions WHERE expires_at<=?').run(now());
+        await db.prepare('INSERT INTO discord_sessions (token_hash,discord_id,username,expires_at) VALUES (?,?,?,?)')
+          .run(digest(token), id, username, expiresAt);
+      });
+      return { token };
+    },
+    async getSession(token, { includeApplicant = false } = {}) {
+      if (typeof token === 'string' && /^dc\.[a-zA-Z0-9_-]{43}$/.test(token)) {
+        const row = await db.prepare(`SELECT s.discord_id AS id,s.username,s.expires_at,a.status,
+          m.uid,m.name, (m.removed_at IS NULL AND (m.is_in_guild OR m.is_in_club)) AS active
+          FROM discord_sessions s LEFT JOIN discord_applications a ON a.discord_id=s.discord_id
+          LEFT JOIN members m ON m.uid=a.member_uid WHERE s.token_hash=? AND s.expires_at>?`)
+          .get(digest(token), now());
+        if (!row) return null;
+        if (row.status === 'approved' && Number(row.active) === 1)
+          return { user: { id: 'discord:' + row.id, username: '', role: 'member', memberUid: row.uid }, expiresAt: row.expires_at };
+        if (!includeApplicant) return null;
+        const status = row.status === 'approved' ? 'inactive' : row.status || 'new';
+        return { applicant: { id: row.id, username: row.username, status, name: row.name }, expiresAt: row.expires_at };
+      }
       if (typeof token !== 'string' || !/^[a-zA-Z0-9_-]{43}$/.test(token)) return null;
       const row = (await db
         .prepare(
@@ -234,6 +257,10 @@ export function createAuthRepository(db, { now = Date.now } = {}) {
       };
     },
     async revokeSession(token) {
+      if (typeof token === 'string' && token.startsWith('dc.')) {
+        await db.prepare('DELETE FROM discord_sessions WHERE token_hash=?').run(digest(token));
+        return;
+      }
       if (typeof token === 'string')
         (await db.prepare('DELETE FROM auth_sessions WHERE token_hash = ?').run(digest(token)));
     },

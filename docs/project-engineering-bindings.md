@@ -7,7 +7,7 @@
 - 前端 Vue 3／Vuetify／Vite, 後端 Node.js／Express／MySQL
 - 沿用 session／角色／CSRF、revision／requestId、不可變快照, 不因導入新工具更換登入、授權或資料模型
 - admin／manager／member 與匿名各有明確範圍, 不能套用其他產品的 Workspace／permission 模型取代既有後端驗權；完整權限見下表
-- 已取消幫會公告, 不自行加回。Discord 以已確認 Webhook 為範圍, 頻道輪詢與排程不因存在審查方案就視為已實作或獲准安裝
+- 已取消幫會公告, 不自行加回。Discord 包含成員 OAuth 登入、UID 綁定審核跟 Webhook 通知, 頻道輪詢與排程不因存在審查方案就視為已實作或獲准安裝
 - 正式初始化、資料搬移與對外部署各須當次授權；build、資料匯入、對外發布分開驗證與回報
 
 | 修改範圍 | 開工前讀取 |
