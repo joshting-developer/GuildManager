@@ -196,11 +196,12 @@ test('player projection migration backfills existing JSON without changing perso
     await db.query('DROP TABLE discord_settings');
     await db.query('DROP TABLE event_lineup_ob');
     await db.query('DROP TABLE event_video_move_requests');
+    await db.query('DROP TABLE discord_applications, discord_sessions, discord_oauth_settings');
     await db.query('DROP TABLE card_video_owners');
     await db.query('ALTER TABLE members DROP COLUMN video_award');
     await db.query('DROP TABLE battle_player_stats');
-    await db.query("DELETE FROM schema_migrations WHERE id IN ('0006_battle_player_stats', '0007_event_video_moves', '0008_profession_management', '0009_lineup_ob', '0010_discord_settings', '0011_member_edit_audit', '0012_drop_member_updated_by', '0013_inner_power_configs', '0014_attack_inner_power_configs', '0015_card_awards', '0016_card_season')");
-    assert.deepEqual((await migrateMysql(db, mysqlMigrations)).applied, ['0006_battle_player_stats', '0007_event_video_moves', '0008_profession_management', '0009_lineup_ob', '0010_discord_settings', '0011_member_edit_audit', '0012_drop_member_updated_by', '0013_inner_power_configs', '0014_attack_inner_power_configs', '0015_card_awards', '0016_card_season']);
+    await db.query("DELETE FROM schema_migrations WHERE id IN ('0006_battle_player_stats', '0007_event_video_moves', '0008_profession_management', '0009_lineup_ob', '0010_discord_settings', '0011_member_edit_audit', '0012_drop_member_updated_by', '0013_inner_power_configs', '0014_attack_inner_power_configs', '0015_card_awards', '0016_card_season', '0017_discord_login', '0018_discord_oauth_settings')");
+    assert.deepEqual((await migrateMysql(db, mysqlMigrations)).applied, ['0006_battle_player_stats', '0007_event_video_moves', '0008_profession_management', '0009_lineup_ob', '0010_discord_settings', '0011_member_edit_audit', '0012_drop_member_updated_by', '0013_inner_power_configs', '0014_attack_inner_power_configs', '0015_card_awards', '0016_card_season', '0017_discord_login', '0018_discord_oauth_settings']);
     assert.deepEqual(await repo.getMemberBattleRecords('migration-member', { all: true }), before);
     const paged = await repo.getMemberBattleRecords('migration-member');
     assert.deepEqual(paged.summary, summarizePersonalBattles(before.entries));

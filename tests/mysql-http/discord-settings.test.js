@@ -47,3 +47,48 @@ test('admin webhook settings hide secrets, reject stale writes and apply changes
     assert.equal((await admin.request('/admin/discord-settings/test','POST',{channel:'leave'})).status,502);
   });
 });
+
+test('admin manages encrypted OAuth credentials without returning the secret or restarting the API', async () => {
+  const clientId = '123456789012345678';
+  const clientSecret = 'synthetic-private-test-value';
+  const path = '/admin/discord-oauth';
+  await withApp(async app => {
+    const admin = await app.admin();
+    const manager = { username: 'other', password: 'test-password' };
+    await app.repository.createManager(admin.session.user.id, manager);
+    const staff = await app.login(manager);
+    const input = { clientId, clientSecret, revision: 0 };
+    const save = data => admin.request(path, 'PATCH', data);
+    assert.equal((await app.request(path)).status, 401);
+    assert.equal((await staff.request(path)).status, 403);
+    assert.equal((await staff.request(path, 'PATCH', input)).status, 403);
+    assert.equal((await app.request(path, 'PATCH', input, { Cookie: admin.headers.Cookie })).status, 403);
+    const initial = await (await admin.request(path)).json();
+    assert.equal(initial.redirectUri, 'http://localhost:5173/api/auth/discord/callback');
+    assert.equal((await save({ ...input, clientId: 'invalid' })).status, 422);
+    assert.equal((await save({ ...input, clientSecret: '' })).status, 422);
+    const saved = await (await save(input)).json();
+    assert.deepEqual(saved, { ...initial, clientId, configured: true, revision: 1 });
+    assert.deepEqual(await (await admin.request(path)).json(), saved);
+    const [row] = await repositoryDatabase(app.repository).query('SELECT encrypted_secret FROM discord_oauth_settings');
+    assert.ok(row.encrypted_secret && !row.encrypted_secret.includes(clientSecret));
+    const credentials = await app.repository.getDiscordOAuthCredentials();
+    assert.equal(credentials.DISCORD_CLIENT_SECRET, clientSecret);
+    assert.equal((await save(input)).status, 409);
+    const session = await app.request('/auth/session');
+    assert.deepEqual(await session.json(), { user: null, discordEnabled: true });
+    const start = await fetch(new URL('/api/auth/discord/start', session.url), { redirect: 'manual' });
+    const redirect = new URL(start.headers.get('location'));
+    assert.equal(redirect.searchParams.get('client_id'), clientId);
+    assert.equal(redirect.searchParams.get('redirect_uri'), initial.redirectUri);
+    assert.ok(!redirect.href.includes(clientSecret));
+    const disabled = await save({ revision: 1, remove: true, clientId: '', clientSecret: '' });
+    assert.equal((await disabled.json()).configured, false);
+    assert.deepEqual(await (await app.request('/auth/session')).json(), { user: null });
+    const fallback = createDiscordSettingsRepository(createStore(repositoryDatabase(app.repository)), {
+      env: { DISCORD_CLIENT_ID: clientId, DISCORD_CLIENT_SECRET: clientSecret },
+    });
+    assert.equal((await fallback.getDiscordOAuthSettings()).configured, false);
+    assert.deepEqual(await fallback.getDiscordOAuthCredentials(), {});
+  });
+});

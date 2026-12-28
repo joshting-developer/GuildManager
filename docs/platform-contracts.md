@@ -51,6 +51,15 @@ admin 在帳號管理的「平台設定」分頁修改品牌名稱，預設「�
 - 「清空得獎紀錄」需確認視窗及 revision，保留名單；取代 game 的管理密碼 prompt。
 - 抽獎資料由 MySQL `lottery_boards` 保存 JSON, 不發送 Discord 通知。
 
+## Discord 登入跟角色綁定
+
+- `0018_discord_oauth_settings` 保存 Client ID、加密的 Client Secret 跟 revision。只有 admin 可讀寫 `/api/admin/discord-oauth`, 寫入會檢查 CSRF、revision 跟當下的 admin 身分。後台只回傳 Client ID、設定狀態、revision 跟回呼網址。公開登入只顯示有沒有啟用。密鑰使用 AES-256-GCM 加密, 以 Client ID 為附加驗證資料
+- 授權碼流程只用 `identify`, 透過 state 跟 PKCE 驗證回呼。後端從 Discord 取得身分, 以 Discord ID 對應 UID, 不用顯示名稱比對。Discord token 不交給前端或存入 MySQL
+- `0017_discord_login` 新增 `discord_sessions` 跟 `discord_applications`。登入沿用 8 小時的 HttpOnly Cookie、伺服器端 token 雜湊跟 CSRF。每次驗證都檢查審核結果及角色所屬, 未通過只具匿名權限, 另可查自己的狀態、申請或登出。僅新申請和已退回的帳號可搜尋未綁定的角色。先選幫會或俱樂部名單和職業, 再依名稱搜尋。主、副職業都可匹配, 也可選全部職業。後端先篩選再依名稱和 UID 排序, 一次最多 50 筆
+- 一個 Discord ID 同時只有一筆申請, 一個 UID 只能核准一個 Discord ID。通過時退回該角色其他待審申請。重送產生新的申請 ID, 舊審核畫面不能決定新申請。admin 待審清單每頁 20 筆, 只在開啟個別申請時讀取私有 R2 證明圖。審核完解除圖片關聯, 後續由既有未引用檔案清理流程處理
+- admin 可在「Discord 審核」切換待審核與已綁定名單, 每頁 20 筆。取消綁定前要核對 Discord 帳號、角色和 UID。後端驗證 admin、CSRF、原申請 ID、已核准狀態和當前 UID, 同一交易解除綁定並撤銷該 Discord 帳號所有登入。保留角色和活動資料, 之後可重新申請
+- 通過後取得現行 member 權限。修正 UID 時一起更新綁定, 移至編外後失去存取權, 回到幫會或俱樂部名單後恢復。永久刪除角色也會刪除對應綁定。共用通行密碼仍獨立運作
+
 ## 已確認 Discord 通知規則
 
 - 2026/10/07 由 `../game` 的 DiscordWebhook 整併；game 的「去洗澡提醒」屬個人用途不搬入，舊程式註解中的 Webhook 網址屬憑證不得複製。

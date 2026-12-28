@@ -1,10 +1,11 @@
+import { createDiscordOAuth, oauthLifetime } from './services/discord-oauth.js';
 import { AuthError, SESSION_SECONDS, csrfToken } from './mysql/auth-repository.js';
 
 const COOKIE_NAME = 'guild_session';
-function readToken(request) {
+function readToken(request, name = COOKIE_NAME) {
   const cookies = (request.get('Cookie') || '').split(';').map((value) => value.trim());
-  const matches = cookies.filter((value) => value.startsWith(`${COOKIE_NAME}=`));
-  return matches.length === 1 ? matches[0].slice(COOKIE_NAME.length + 1) : null;
+  const matches = cookies.filter((value) => value.startsWith(`${name}=`));
+  return matches.length === 1 ? matches[0].slice(name.length + 1) : null;
 }
 function cookieOptions(secure) {
   return {
@@ -66,12 +67,61 @@ async function publicRequest(request, repository) {
   return !requiresLogin && (!request.auth || request.method === 'GET');
 }
 
-export function installAuth(app, repository, { now = Date.now, secureCookies = process.env.NODE_ENV === 'production' } = {}) {
+export function installAuth(app, repository, { discordOAuth, origin, now = Date.now, secureCookies = process.env.NODE_ENV === 'production' } = {}) {
   const failures = new Map();
+  function countAttempt(key) {
+    for (const [ip, value] of failures) if (value.until <= now()) failures.delete(ip);
+    const previous = failures.get(key);
+    if (previous?.count >= 10)
+      throw new AuthError(429, 'LOGIN_LIMIT', '嘗試次數過多, 請於 5 分鐘後再登入');
+    // Count before awaiting verification so parallel requests cannot bypass the limit.
+    const attempt = previous || { count: 0, until: now() + 5 * 60 * 1000 };
+    attempt.count += 1;
+    failures.set(key, attempt);
+  }
+  const stateCookie = 'guild_discord_oauth';
+  const options = cookieOptions(secureCookies);
+  function setSession(response, token) {
+    response.cookie(COOKIE_NAME, token, { ...options, maxAge: SESSION_SECONDS * 1000 });
+  }
+  async function provider() {
+    return discordOAuth || createDiscordOAuth(origin, await repository.getDiscordOAuthCredentials());
+  }
+  app.get('/api/auth/discord/start', async (_request, response) => {
+    const oauth = await provider();
+    if (!oauth) return response.redirect('/?discord=failed');
+    const { cookie, url } = oauth.start(now());
+    response.cookie(stateCookie, cookie, { ...options, maxAge: oauthLifetime * 1000 }).redirect(url);
+  });
+  app.get('/api/auth/discord/callback', async (request, response) => {
+    response.clearCookie(stateCookie, options).set('Referrer-Policy', 'no-referrer');
+    try {
+      const key = 'discord:' + request.ip;
+      countAttempt(key);
+      const oauth = await provider();
+      if (!oauth) return response.redirect('/?discord=failed');
+      const identity = await oauth.identify(request.query, readToken(request, stateCookie), now());
+      const session = await repository.authenticateDiscord(identity);
+      await repository.revokeSession(readToken(request));
+      failures.delete(key);
+      setSession(response, session.token);
+      response.redirect('/');
+    } catch {
+      response.redirect('/?discord=failed');
+    }
+  });
   app.use('/api', async (request, response, next) => {
     response.set('Cache-Control', 'no-store');
     request.sessionToken = readToken(request);
-    request.auth = await repository.getSession(request.sessionToken);
+    const session = await repository.getSession(request.sessionToken, { includeApplicant: true });
+    // An applicant must remain anonymous to every existing route, including public writes.
+    request.auth = session?.user ? session : null;
+    request.applicant = session?.applicant;
+    if (request.applicant && ['/auth/discord/choices', '/auth/discord/apply', '/auth/logout'].includes(request.path)) {
+      if (request.method !== 'GET' && request.get('X-CSRF-Token') !== csrfToken(request.sessionToken))
+        throw new AuthError(403, 'CSRF_INVALID', '登入驗證已變更, 請重新整理後再試');
+      return next();
+    }
     if (await publicRequest(request, repository)) return next();
     if (!request.auth)
       return next(
@@ -110,37 +160,26 @@ export function installAuth(app, repository, { now = Date.now, secureCookies = p
     }
     next();
   });
-  app.get('/api/auth/session', (request, response) => {
+  app.get('/api/auth/session', async (request, response) => {
     const session = request.auth;
-    response.json(
-      session
-        ? {
-            user: session.user,
-            expiresAt: new Date(session.expiresAt).toISOString(),
-            csrfToken: csrfToken(request.sessionToken),
-          }
-        : { user: null },
-    );
+    const enabled = !!discordOAuth || (await repository.getDiscordOAuthSettings()).configured;
+    response.json({
+      user: session?.user || null,
+      ...(enabled && { discordEnabled: true }),
+      ...(session && { expiresAt: new Date(session.expiresAt).toISOString() }),
+      ...(request.applicant && { applicant: request.applicant }),
+      ...((session || request.applicant) && { csrfToken: csrfToken(request.sessionToken) }),
+    });
   });
   const login = (memberLogin) => async (request, response) => {
     const key = request.ip;
-    for (const [ip, value] of failures) if (value.until <= now()) failures.delete(ip);
-    const previous = failures.get(key);
-    if (previous?.count >= 10)
-      throw new AuthError(429, 'LOGIN_LIMIT', '嘗試次數過多, 請於 5 分鐘後再登入');
-    // Count before awaiting password verification so parallel requests cannot bypass the limit.
-    const attempt = previous || { count: 0, until: now() + 5 * 60 * 1000 };
-    attempt.count += 1;
-    failures.set(key, attempt);
+    countAttempt(key);
     const session = await (memberLogin
       ? repository.authenticateMember(request.body)
       : repository.authenticate(request.body));
     failures.delete(key);
     await repository.revokeSession(request.sessionToken);
-    response.cookie(COOKIE_NAME, session.token, {
-      ...cookieOptions(secureCookies),
-      maxAge: SESSION_SECONDS * 1000,
-    });
+    setSession(response, session.token);
     response.json({
       user: session.user,
       expiresAt: new Date(session.expiresAt).toISOString(),
