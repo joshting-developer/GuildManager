@@ -1,6 +1,7 @@
 import { createInnerPowerRepository } from './inner-power-repository.js';
 import { createAttackInnerPowerRepository } from './attack-inner-power-repository.js';
 import { createMemberEditAudit } from './member-edit-audit.js';
+import { createDiscordRepository } from './discord-repository.js';
 import { createDiscordSettingsRepository } from './discord-settings-repository.js';
 import { createProfessionRepository } from './profession-repository.js';
 import { createFileStagingRepository } from './file-staging-repository.js';
@@ -141,6 +142,7 @@ function createImplementation(store, authNow, participationNow) {
     ...createInnerPowerRepository(db),
     ...createAttackInnerPowerRepository(db),
 
+    ...createDiscordRepository(db),
     ...createAuthRepository(db, { now: authNow }),
     ...createEventRepository(db),
     ...createDutyRepository(db),

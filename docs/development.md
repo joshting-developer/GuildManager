@@ -137,3 +137,14 @@ tests/            資料與 adapter 測試
 ```
 
 產品與工程契約見 [工程綁定入口](project-engineering-bindings.md), 視覺規範見 [Style.md](../Style.md), 切換限制見 [Architecture.md](../Architecture.md)
+
+## Discord 登入
+
+1. 套用到 `0018_discord_oauth_settings` 並設定私有 R2。原本的通行密碼跟管理者登入可繼續使用
+2. 用 admin 開啟「帳號管理 → Discord 審核」, 複製畫面上的回呼網址。到 [Discord Developer Portal](https://discord.com/developers/applications) 選擇應用程式, 在 OAuth2 的 Redirects 貼上網址並儲存。瀏覽器開站時應使用同一個協定、主機跟埠
+3. 回到「Discord 登入設定」填入 Client ID 跟 Client Secret, 點「儲存登入設定」。設定立即生效, 重新整理後密鑰欄會清空。要輪替密鑰就再填入新值, 「停用登入」會清除憑證並保留既有角色綁定
+4. 另開無痕視窗用 [Discord OAuth2](https://docs.discord.com/developers/topics/oauth2) 授權, 依[成員登入流程](product-features.md#discord-成員登入)測試首次綁定、審核及重登。避免在代理日誌記錄回呼 query
+
+本機 Compose 首次保存時自動建立加密金鑰, 存在 `discord_settings` volume。金鑰要跟 MySQL 分開備份。正式站設定見[正式環境](production-environment.md#discord-登入金鑰)。未曾從後台儲存時仍可使用原本的 `DISCORD_CLIENT_ID` 跟 `DISCORD_CLIENT_SECRET`。手動停用不會重新套用環境變數
+
+先執行 `npm run build`, 指定空的 `GUILD_MYSQL_REPOSITORY_TEST_CONFIG` 測試庫跟 Playwright 模組, 依序執行 `node tests/browser/discord-settings.mjs` 跟 `node tests/browser/discord-login.mjs`。測試用合成資料驗證設定、模擬 Discord 授權跟記憶體物件儲存, 不需要真實憑證

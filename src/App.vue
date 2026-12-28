@@ -224,6 +224,9 @@ const desktopNavigation = computed(() => {
 const authLoading = ref(true);
 const authBusy = ref(false);
 const authError = ref('');
+const DiscordApplication = defineAsyncComponent(() => import('./components/DiscordApplication.vue'));
+const discordEnabled = ref(false);
+const applicant = ref(null);
 const loginOpen = ref(false);
 const loginError = ref('');
 const authNotice = ref('');
@@ -359,6 +362,8 @@ function applySession(session) {
   // Event visibility depends on the signed-in role; drop the shared list before watchers reload.
   if ((user.value?.id ?? null) !== (session.user?.id ?? null) || user.value?.role !== session.user?.role)
     forgetEventList();
+  if (!session.user || session.discordEnabled !== undefined) discordEnabled.value = !!session.discordEnabled;
+  applicant.value = session.applicant || null;
   user.value = session.user;
   clearTimeout(expiryTimer);
   if (session.user)
@@ -368,6 +373,11 @@ function applySession(session) {
     );
 }
 function expireSession() {
+  if (applicant.value) {
+    applicant.value = null;
+    authNotice.value = 'Discord 登入已到期, 請重新登入';
+    return;
+  }
   if (!user.value) return;
   forgetEventList();
   sessionVersion++;
@@ -384,13 +394,22 @@ function expireSession() {
   returnHome();
   openLogin(requestedPage.value, recordId);
 }
+async function refreshDiscord() {
+  if (authBusy.value) return;
+  authBusy.value = true;
+  try {
+    await restoreSession();
+  } finally {
+    authBusy.value = false;
+  }
+}
 async function restoreSession() {
   const version = ++sessionVersion;
   authError.value = '';
   try {
     const session = await authClient.getSession();
     if (disposed || version !== sessionVersion) return;
-    if (user.value && !session.user) expireSession();
+    if (user.value && !session.user && !session.applicant) expireSession();
     else applySession(session);
   } catch (error) {
     if (disposed || version !== sessionVersion) return;
@@ -402,7 +421,7 @@ async function restoreSession() {
       if (!['home', 'videos', 'inner-power'].includes(view.value) && !user.value) {
         const target = view.value;
         returnHome();
-        openLogin(target, detailId.value);
+        if (!applicant.value) openLogin(target, detailId.value);
       }
       if (!memberCanVisit(view.value) && user.value?.role === 'member') {
         authNotice.value = 'member 登入可使用行事曆、成員清單與數據分析，其他管理操作需要管理者帳號';
@@ -456,6 +475,7 @@ async function logout() {
   authError.value = '';
   try {
     await authClient.logout();
+    applicant.value = null;
     forgetEventList();
     user.value = null;
     clearTimeout(expiryTimer);
@@ -481,6 +501,10 @@ onMounted(() => {
   window.addEventListener('hashchange', syncView);
   window.addEventListener('guild-auth-required', expireSession);
   document.addEventListener('visibilitychange', checkSession);
+  if (new URLSearchParams(window.location.search).get('discord') === 'failed') {
+    window.history.replaceState(null, '', window.location.pathname + window.location.hash);
+    authNotice.value = 'Discord 登入未完成, 請重新登入';
+  }
   restoreSession();
   loadPlatform();
 });
@@ -698,6 +722,7 @@ function skipToMain() {
         <AdminPage
           v-else-if="view === 'admin' && user.role === 'admin'"
           @platform-updated="applyPlatform"
+          @discord-changed="discordEnabled = $event"
         />
       </template>
       </div>
@@ -716,7 +741,10 @@ function skipToMain() {
     </main>
     <RecentBattleCard v-if="activeCardUid && canReadBattles && battleCardsEnabled"
       :key="activeCardUid" :uid="activeCardUid" from-list @close="activeCardUid = null" />
+    <DiscordApplication v-if="applicant" :key="applicant.id" :applicant="applicant"
+      :busy="authBusy" :error="authError" @logout="logout" @refresh="refreshDiscord" />
     <LoginDialog
+      :discord-enabled="discordEnabled"
       v-model="loginOpen"
       :busy="authBusy"
       :error="loginError"

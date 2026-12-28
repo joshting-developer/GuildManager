@@ -15,6 +15,10 @@
 
 Dockerfile 預設產出 production 映像, Compose 明確使用 development target。實際代理、TLS 與 DNS 仍需另行配置及驗收。
 
+## Discord 登入金鑰
+
+正式環境使用後台儲存 OAuth 設定前, 在後端私有環境設定 `DISCORD_SETTINGS_KEY`。用密碼學安全的隨機來源產生 32 bytes, 編碼成 64 個十六進位字元。所有 API 實例使用同一把金鑰, 跟資料庫分開備份, 不寫進映像或 Git。更換或遺失金鑰後, 需重新從後台填入 Discord 憑證。缺少金鑰時拒絕儲存密鑰, 原有環境變數登入跟密碼登入仍可用
+
 ## 正式 Docker 映像
 
 預設映像以非 root 的 `node` 帳號直接執行 Express, 同一個 HTTP 埠提供 Vue 的 `dist/` 與 `/api`, 不啟動 Vite。開發仍使用[本機開發](development.md)的 Docker Compose 流程

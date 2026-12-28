@@ -1,4 +1,6 @@
 import { randomUUID, createHash } from 'node:crypto';
+import { decodeImage } from '../image-upload.js';
+import { AuthError } from '../mysql/auth-repository.js';
 import { FileStorageError } from '../storage/r2.js';
 import { validatePlatformSettings, validatePlatformIcon, platformIconSource } from '../../src/domain/platform-settings.js';
 
@@ -47,6 +49,21 @@ export function withFileStorage(repository, storage, journal) {
         } catch { failed += 1; }
       }
       return { removed, failed };
+    },
+    async submitDiscordApplication(input, { assertApplicant }) {
+      const bytes = decodeImage(input?.image, message => new AuthError(422, 'INVALID_PROOF', message));
+      const preflight = await repository.submitDiscordApplication(input.uid, { assertApplicant });
+      if (!preflight.requiresFile) return preflight;
+      const file = await write('discord-proof', 'proof', input.image.mimeType, bytes);
+      return repository.submitDiscordApplication(input.uid, { assertApplicant, file });
+    },
+    async getDiscordProof(id, { assertAccess }) {
+      await assertAccess();
+      const file = await repository.getDiscordProof(id);
+      const bytes = await read(file);
+      await assertAccess();
+      await repository.getDiscordProof(id);
+      return { bytes, mimeType: file.mimeType };
     },
     async saveBattleRecords(input, { assertAccess } = {}) {
       await assertAccess?.();
