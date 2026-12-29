@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { recapSeason } from '../src/season.js';
-import { lineupImageFilename, newYearLine } from '../src/domain/lineup-image.js';
+import { lineupImageFilename } from '../src/domain/lineup-image.js';
 
 test('the New Year scene follows Taipei dates and turns itself off', () => {
   for (const [instant, expected] of [
@@ -15,13 +15,6 @@ test('JPG themes have separate filenames and the plain JPEG name remains compati
   const data = { date: '2026-12-25', title: '幫戰' };
   assert.equal(lineupImageFilename(data), '2026-12-25_幫戰_戰場排表.jpg');
   assert.equal(lineupImageFilename(data, { newYear: true }), '2026-12-25_幫戰_戰場排表_新年.jpg');
-});
-
-test('New Year lines stay the same for one event and vary between events', () => {
-  const event = { date: '2026-12-30', title: '幫戰' };
-  assert.equal(newYearLine(event), newYearLine({ ...event }));
-  const lines = new Set(Array.from({ length: 40 }, (_, i) => newYearLine({ ...event, title: `約戰 ${i}` })));
-  assert.equal(lines.size, 5);
 });
 
 import { selectWinterShow, winterShows } from '../src/domain/winter-show.js';

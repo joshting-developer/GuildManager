@@ -51,19 +51,6 @@ const NEW_YEAR_PALETTES = {
   dark: { background: '#141a30', grid: '#5a4530', title: '#f3cf7f' },
 };
 const NEW_YEAR_BANNER = 190;
-// 羊年諧音，每場活動固定抽一句：不同場次會不同，同一場重複下載則相同。
-const NEW_YEAR_LINES = [
-  '2027 羊羊得意 · 一路贏到咩咩叫',
-  '2027 羊眉吐氣 · 今天也要羊羊得意',
-  '2027 三羊開泰 · 我們開打',
-  '2027 喜氣羊羊 · 打完一起吃羊肉爐',
-  '2027 羊羊灑灑 · 贏得漂亮',
-];
-export function newYearLine({ date, title }) {
-  let value = 0;
-  for (const char of `${date}${title}`) value = (value * 31 + char.codePointAt(0)) >>> 0;
-  return NEW_YEAR_LINES[value % NEW_YEAR_LINES.length];
-}
 
 // Resolve the same live names and selected professions as the board; archives use snapshots.
 export function lineupImageData({ event, teams, members, professions, duties, snapshots, status, ob, theme = 'light' }) {
@@ -257,7 +244,6 @@ async function loadImage(url) {
 export async function lineupJpeg(data, { newYear = false } = {}) {
   const banner = newYear ? await loadImage(new URL('../newyear-banner.webp', import.meta.url).href) : null;
   const top = newYear ? NEW_YEAR_BANNER + 8 : 0;
-  const footer = newYear ? 50 : 0;
   await document.fonts?.ready;
   const canvas = document.createElement('canvas');
   const context = canvas.getContext('2d');
@@ -279,7 +265,7 @@ export async function lineupJpeg(data, { newYear = false } = {}) {
   const obHeight = obLines.length ? obLines.length * 34 + 24 : 0;
   const headerHeight = titleHeaderHeight + obHeight;
   const groups = data.groups.map((group) => measureGroup(context, group));
-  const contentHeight = top + footer + headerHeight + groups.reduce((height, group) => height + group.height + GAP, 0) + MARGIN - GAP;
+  const contentHeight = top + headerHeight + groups.reduce((height, group) => height + group.height + GAP, 0) + MARGIN - GAP;
   canvas.width = EXPORT_WIDTH;
   canvas.height = Math.max(BASE_HEIGHT, Math.ceil(contentHeight * EXPORT_SCALE));
   const height = canvas.height / EXPORT_SCALE;
@@ -302,7 +288,6 @@ export async function lineupJpeg(data, { newYear = false } = {}) {
     context.strokeStyle = '#e2b659';
     context.lineWidth = 2;
     context.strokeRect(10, 10, WIDTH - 20, height - 20);
-    text(context, [`🐑    ${newYearLine(data)}    🐑`], WIDTH / 2, height - footer + 6, 24, palette.title, 600, 'center');
     context.translate(0, top);
   }
   text(context, heading, WIDTH / 2, MARGIN, TITLE_SIZE, palette.title, 600, 'center');
