@@ -164,3 +164,21 @@ test('wheel endings always land on the saved winner and twists first stop on som
     else assert.equal(sliceAt(24, plan.rotation, plan.pointerAngle), plan.winnerSlot);
   }
 });
+
+test('private wheels isolate friend lists and can reset repeated prizes independently', async () => {
+  const { createPrivateWheel } = await import('../../src/api/private-wheel.js');
+  const first = createPrivateWheel();
+  const other = createPrivateWheel();
+  const original = structuredClone(other.getLottery());
+  const { lottery } = first.saveLottery({
+    revision: first.getLottery().lottery.revision,
+    players: ['小花', '小花', '波波'],
+    prizes: ['奶茶', '奶茶'],
+  });
+  assert.deepEqual(lottery.players, ['小花', '波波']);
+  const [a, b] = lottery.prizes.map(({ id }) => first.drawPrize(id));
+  assert.notEqual(a.draw.winner, b.draw.winner);
+  const reset = first.resetLottery(b.lottery.revision).lottery;
+  assert.deepEqual(reset.prizes, lottery.prizes);
+  assert.deepEqual(other.getLottery(), original);
+});

@@ -4,7 +4,7 @@ let lastWinterShow = null;
 </script>
 
 <script setup>
-// 轉盤玩法。玩法元件共同介面見 modes.js。
+// 轉盤演出使用抽獎時已決定的得獎者。
 import { computed, onUnmounted, ref, watch } from 'vue';
 import { WHEEL_SPIN_MS, planWheel, sliceAt, wheelEase } from '../../domain/lottery-wheel.js';
 import { selectWinterShow, winterShows } from '../../domain/winter-show.js';

@@ -1,4 +1,4 @@
-/* 聖誕轉盤：全年使用，只在選擇轉盤時套用。 */
+/* 聖誕轉盤：全年使用。 */
 .v-card.lottery-card.lottery-stage.winter-stage, .v-card.result-card.winter-result {
   background: url('../../garland.svg') center top / 320px 37px repeat-x,
     radial-gradient(ellipse at 50% 35%,#285644,#102e2d 72%);
@@ -6,11 +6,8 @@
   border:2px solid #c7a45c;
   padding-top:44px;
 }
-.winter-stage.lottery-stage :is(.lottery-muted,.now-prize strong,.now-leader),
+.winter-stage.lottery-stage :is(.lottery-muted,.now-prize strong),
 .winter-result.result-card :is(.result-label,.result-name,.result-prize) {color:#ffe1a0}
-.winter-stage.lottery-stage .mode-card {background:#173832;color:#fff4dd;border-color:#638879}
-.winter-stage.lottery-stage .mode-card span {color:inherit}
-.winter-stage.lottery-stage .mode-active {border-color:#f4d187;background:#33604c}
 .winter-stage.lottery-stage .wheel-pointer {stroke:#ffd472;filter:drop-shadow(0 2px 3px #5c3614)}
 :is(.winter-stage .stage-head, .winter-result) .v-btn.bg-primary,
 .winter-stage.lottery-live .commentary {background:#f3d28c!important;color:#15342d!important}

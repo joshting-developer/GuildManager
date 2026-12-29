@@ -13,14 +13,17 @@ import { createLotteryClient } from '../../api/lottery.js';
 import { createMemberClient } from '../../api/members.js';
 import { LOTTERY_MAX_PLAYERS, LOTTERY_MAX_PRIZES, lotteryRunners } from '../../domain/lottery.js';
 import { shuffle } from '../../domain/lottery-race.js';
-import { LOTTERY_MODES } from './modes.js';
+import WheelStage from './WheelStage.vue';
+import { createPrivateWheel } from '../../api/private-wheel.js';
 import './wheel.css';
 
 const props = defineProps({ canManage: Boolean });
-const client = createLotteryClient();
+const shared = createLotteryClient();
+const personal = createPrivateWheel();
+const privateMode = ref(!props.canManage);
+const canEdit = computed(() => props.canManage || privateMode.value);
+const client = computed(() => privateMode.value ? personal : shared);
 const memberClient = createMemberClient();
-const MODE_STORAGE_KEY = 'guild-lottery-mode';
-
 const board = ref(null),
   loading = ref(true),
   error = ref(''),
@@ -31,12 +34,10 @@ const playing = ref(false),
   drawing = ref(false),
   live = ref(false),
   stageNames = ref([]),
-  commentary = ref(''),
-  leader = ref('');
+  commentary = ref('');
 const result = ref(null),
   resultOpen = ref(false),
   confetti = ref([]);
-const modeKey = ref(readMode());
 const stage = ref(null);
 let pendingBoard = null,
   timers = [],
@@ -69,10 +70,6 @@ const unregister = registerGuard?.(
     (!editorDirty.value || window.confirm('抽獎名單有尚未儲存的修改，確定要離開嗎？')),
 );
 
-const mode = computed(
-  () => LOTTERY_MODES.find((item) => item.key === modeKey.value) || LOTTERY_MODES[0],
-);
-const wheel = computed(() => mode.value.key === 'wheel');
 const prizes = computed(() => board.value?.prizes || []);
 const remainingPrizes = computed(() => prizes.value.filter((prize) => !prize.winner).length);
 const drawnCount = computed(() => prizes.value.length - remainingPrizes.value);
@@ -96,19 +93,13 @@ const editorLines = (text) =>
 const editorPlayers = computed(() => editorLines(playersText.value));
 const editorPrizes = computed(() => editorLines(prizesText.value));
 
-function readMode() {
-  try {
-    const stored = globalThis.localStorage?.getItem(MODE_STORAGE_KEY);
-    if (LOTTERY_MODES.some((item) => item.key === stored)) return stored;
-  } catch {}
-  return LOTTERY_MODES[0].key;
-}
-function pickMode(key) {
-  if (playing.value) return;
-  modeKey.value = key;
-  try {
-    globalThis.localStorage?.setItem(MODE_STORAGE_KEY, key);
-  } catch {}
+function switchWheel() {
+  if (busy.value || editorOpen.value || resetOpen.value) return;
+  privateMode.value = !privateMode.value;
+  selectedId.value = null;
+  board.value = null;
+  notice.value = actionError.value = commentary.value = '';
+  load();
 }
 function applyBoard(next) {
   board.value = next;
@@ -123,7 +114,7 @@ async function load() {
   loading.value = !board.value;
   error.value = '';
   try {
-    const data = await client.getLottery();
+    const data = await client.value.getLottery();
     if (disposed || version !== loadVersion) return;
     applyBoard(data.lottery);
   } catch (cause) {
@@ -151,7 +142,7 @@ async function start() {
   commentary.value = '抽籤中…';
   let data;
   try {
-    data = await client.drawPrize(prize.id);
+    data = await client.value.drawPrize(prize.id);
   } catch (cause) {
     if (disposed) return;
     drawing.value = false;
@@ -174,7 +165,6 @@ async function start() {
   pendingBoard = data.lottery;
   const names = shuffle(data.draw.runners);
   stageNames.value = names;
-  leader.value = '';
   live.value = true;
   if (window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) {
     showResult(data.draw.winner, data.draw.prize);
@@ -197,7 +187,7 @@ function showResult(winner, prize, outcome) {
     confetti.value = [];
     return;
   }
-  const colors = wheel.value ? ['#fff1ba', '#d6a443', '#f6c75f', '#ecc577'] : ['#1d4ed8', '#b91c1c', '#047857', '#b45309', '#9932cc', '#00bfff'];
+  const colors = ['#fff1ba', '#d6a443', '#f6c75f', '#ecc577'];
   confetti.value = Array.from({ length: 90 }, (_value, index) => ({
     id: `${Date.now()}-${index}`,
     left: `${Math.random() * 100}vw`,
@@ -210,7 +200,6 @@ function showResult(winner, prize, outcome) {
 function finish() {
   resultOpen.value = false;
   live.value = false;
-  leader.value = '';
   commentary.value = '';
   playing.value = false;
   if (pendingBoard) applyBoard(pendingBoard);
@@ -218,7 +207,7 @@ function finish() {
 }
 
 function openEditor() {
-  if (!props.canManage || busy.value || !board.value) return;
+  if (!canEdit.value || busy.value || !board.value) return;
   editorOrigin = document.activeElement;
   playersText.value = board.value.players.join('\n');
   prizesText.value = board.value.prizes.map((prize) => prize.name).join('\n');
@@ -263,7 +252,7 @@ async function saveEditor() {
   if (Object.keys(editorFields.value).length) return;
   saving.value = true;
   try {
-    const data = await client.saveLottery({
+    const data = await client.value.saveLottery({
       players: editorPlayers.value,
       prizes: editorPrizes.value,
       revision: board.value.revision,
@@ -283,7 +272,7 @@ async function confirmReset() {
   resetting.value = true;
   actionError.value = '';
   try {
-    const data = await client.resetLottery(board.value.revision);
+    const data = await client.value.resetLottery(board.value.revision);
     selectedId.value = null;
     applyBoard(data.lottery);
     resetOpen.value = false;
@@ -314,6 +303,13 @@ onUnmounted(() => {
       >重新載入</v-btn
     >
   </section>
+  <div v-if="!canManage" class="wheel-choice mb-4">
+    <strong>{{ privateMode ? '私人轉盤' : '幫會轉盤' }}</strong>
+    <span>{{ privateMode ? '名單和結果只保留到離開此頁，不影響幫會。' : '這裡會抽出幫會正式獎品，結果所有人都看得到。' }}</span>
+    <v-btn variant="outlined" :disabled="busy" @click="switchWheel">
+      {{ privateMode ? '切換到幫會轉盤' : '切換到私人轉盤' }}
+    </v-btn>
+  </div>
   <v-alert
     v-if="notice"
     type="success"
@@ -344,7 +340,7 @@ onUnmounted(() => {
         <h2>獎品</h2>
         <span class="lottery-muted">剩 {{ remainingPrizes }} / {{ prizes.length }}</span>
       </div>
-      <div v-if="canManage" class="lottery-actions">
+      <div v-if="canEdit" class="lottery-actions">
         <v-btn
           variant="outlined"
           :prepend-icon="mdiPencilOutline"
@@ -362,7 +358,7 @@ onUnmounted(() => {
         >
       </div>
       <p v-if="!prizes.length" class="lottery-state">
-        {{ canManage ? '尚無獎品，請按「編輯名單」加入參加人員與獎品。' : '尚無獎品，請等管理者設定名單。' }}
+        {{ canEdit ? '尚無獎品，請按「編輯名單」加入參加人員與獎品。' : '尚無獎品，請等管理者設定名單。' }}
       </p>
       <ol v-else class="prize-list" aria-label="獎品清單">
         <li v-for="(prize, index) in prizes" :key="prize.id">
@@ -384,35 +380,13 @@ onUnmounted(() => {
       </ol>
     </v-card>
 
-    <v-card class="lottery-card lottery-stage" :class="{ 'lottery-live': live, 'winter-stage': wheel }">
-      <div v-if="!live" class="mode-picker" role="radiogroup" aria-label="抽獎玩法">
-        <button
-          v-for="item in LOTTERY_MODES"
-          :key="item.key"
-          type="button"
-          role="radio"
-          class="mode-card"
-          :class="{ 'mode-active': item.key === mode.key }"
-          :aria-checked="item.key === mode.key"
-          :disabled="playing"
-          @click="pickMode(item.key)"
-        >
-          <span class="mode-emoji" aria-hidden="true">{{ item.emoji }}</span>
-          <span class="mode-text">
-            <strong>{{ item.title }}</strong>
-            <span>{{ item.description }}</span>
-          </span>
-        </button>
-      </div>
+    <v-card class="lottery-card lottery-stage winter-stage" :class="{ 'lottery-live': live }">
       <div class="stage-top">
         <div class="stage-head">
           <p class="now-prize">
             <template v-if="selectedPrize || live">
               本場獎品：<strong>{{ selectedPrize?.name }}</strong>
               <span class="lottery-muted"> · {{ stageNames.length }} 位參加</span>
-              <span v-if="live && leader" class="now-leader">
-                · 目前領先：<strong>{{ leader }}</strong></span
-              >
             </template>
             <template v-else-if="prizes.length">獎品全部抽完了 🎉</template>
             <template v-else>尚未設定獎品</template>
@@ -425,7 +399,7 @@ onUnmounted(() => {
             :loading="drawing"
             :disabled="!canStart"
             @click="start"
-            >{{ mode.start }}</v-btn
+            >開始轉盤</v-btn
           >
         </div>
         <p class="commentary" aria-live="off">{{ commentary }}</p>
@@ -434,22 +408,19 @@ onUnmounted(() => {
         所有參加人員都已經中獎了
       </p>
       <p v-else-if="!board.players.length" class="lottery-state">
-        {{ canManage ? '尚無參加人員，請按「編輯名單」加入。' : '尚無參加人員，請等管理者設定名單。' }}
+        {{ canEdit ? '尚無參加人員，請按「編輯名單」加入。' : '尚無參加人員，請等管理者設定名單。' }}
       </p>
-      <component
-        :is="mode.component"
+      <WheelStage
         v-else
-        :key="mode.key"
         ref="stage"
         :names="stageNames"
         :live="live"
         @say="commentary = $event"
-        @leader="leader = $event"
       />
     </v-card>
   </div>
 
-  <div class="confetti-layer" :class="{ 'winter-confetti': wheel }" aria-hidden="true">
+  <div class="confetti-layer winter-confetti" aria-hidden="true">
     <span
       v-for="piece in confetti"
       :key="piece.id"
@@ -464,8 +435,8 @@ onUnmounted(() => {
   </div>
 
   <v-dialog v-model="resultOpen" persistent max-width="640" aria-labelledby="lottery-result-title">
-    <v-card class="result-card" :class="{ 'winter-result': wheel }">
-      <p id="lottery-result-title" class="result-label">{{ wheel ? '✦ 聖誕禮物送達 ✦' : '🏆 冠軍' }}</p>
+    <v-card class="result-card winter-result">
+      <p id="lottery-result-title" class="result-label">✦ 轉盤得獎者 ✦</p>
       <p class="result-name">{{ result?.winner }}</p>
       <p class="result-prize">
         抽中 <strong>{{ result?.prize }}</strong>
@@ -586,6 +557,8 @@ onUnmounted(() => {
   font-weight: 700;
   white-space: nowrap;
 }
+.wheel-choice { display:flex; flex-wrap:wrap; align-items:center; gap:12px; }
+.wheel-choice span { flex:1 1 220px; }
 .lottery-layout {
   display: grid;
   grid-template-columns: 300px minmax(0, 1fr);
@@ -691,65 +664,12 @@ onUnmounted(() => {
 .now-prize strong {
   color: var(--color-primary);
 }
-.mode-picker {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
-  gap: 12px;
-  margin-bottom: 20px;
-}
-.mode-card {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  min-height: 72px;
-  padding: 12px 16px;
-  border: 1px solid var(--color-border);
-  border-radius: 16px;
-  background: var(--color-surface);
-  color: inherit;
-  font: inherit;
-  text-align: left;
-  cursor: pointer;
-  transition:
-    border-color 0.15s ease,
-    background 0.15s ease;
-}
-.mode-card:hover:not(:disabled) {
-  border-color: var(--color-info-border-strong);
-}
-.mode-card:focus-visible {
-  outline: 2px solid var(--color-primary);
-  outline-offset: 2px;
-}
-.mode-active {
-  border-color: var(--color-primary);
-  background: var(--color-info-surface);
-}
-.mode-emoji {
-  font-size: 34px;
-  line-height: 1;
-}
-.mode-text {
-  display: grid;
-  gap: 2px;
-}
-.mode-text span {
-  color: var(--color-text-muted);
-  font-size: 13px;
-}
 .commentary {
   min-height: 34px;
   margin: 0 0 4px;
   font-size: 22px;
   font-weight: 700;
 }
-.now-leader {
-  white-space: nowrap;
-}
-.now-prize .now-leader strong {
-  color: var(--color-warning);
-}
-/* During the race the stage fills the viewport so long rosters stay visible. */
 .lottery-live.v-card {
   animation: lottery-enter 0.45s ease-out;
   position: fixed;
@@ -890,9 +810,6 @@ onUnmounted(() => {
   .lottery-card,
   .lottery-dialog {
     padding: 16px;
-  }
-  .mode-picker {
-    grid-template-columns: minmax(0, 1fr);
   }
   .stage-head .v-btn {
     flex: 1 1 100%;
