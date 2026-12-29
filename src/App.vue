@@ -695,7 +695,7 @@ function skipToMain() {
         :member-uid="detailId"
       />
       <MembersPage v-else-if="canReadBattles && view === 'members'" />
-      <LotteryPage v-else-if="canReadBattles && view === 'lottery'" :can-manage="canManage" />
+      <LotteryPage :key="user?.role" v-else-if="canReadBattles && view === 'lottery'" :can-manage="canManage" />
       <InnerPowerPage v-else-if="view === 'inner-power'" :logged-in="!!user" @login="openLogin('inner-power')" />
       <VideosPage v-else-if="view === 'videos'" :key="`${user?.id || 'anonymous'}:${user?.role || 'anonymous'}`" :can-manage="canManage" />
       <template v-else-if="canManage">

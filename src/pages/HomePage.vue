@@ -60,7 +60,7 @@ const modules = [
     title: '抽獎活動',
     icon: mdiGiftOutline,
     color: 'green',
-    description: '賽馬、轉盤等多種玩法抽出得獎者。',
+    description: '使用轉盤抽出得獎者。',
   },
   {
     id: 'release-notes',
