@@ -2,6 +2,7 @@
 import { ref, computed, onMounted, onUnmounted, watch } from 'vue';
 import { chapters } from './story.js';
 import PixelSmile from './PixelSmile.vue';
+import WelcomeLetter from './WelcomeLetter.vue';
 import { clauses } from './wrap-words.js';
 import { pearFireworks } from './pear-fireworks.js';
 import { youtubePlayer } from './youtube-player.js';
@@ -20,7 +21,9 @@ const current = computed(() => chapters[index.value]);
 // 每頁停留時間（毫秒）：至少 12 秒，字多的頁面再久一點。
 const pageTime = computed(() => Math.max(12000, 5000 + (current.value.body.length + (current.value.names?.join('').length || 0)) * 130));
 const target = Date.parse('2027-01-01T00:00:00+08:00');
-const seconds = () => Math.max(0, Math.ceil((target - Date.now()) / 1000));
+// 網址加上 ?letter 可以提早看到倒數完的畫面與信封，只影響開啟的人。
+const early = new URLSearchParams(location.search).has('letter');
+const seconds = () => early ? 0 : Math.max(0, Math.ceil((target - Date.now()) / 1000));
 const left = ref(seconds()),
   preview = ref(0);
 // 真正跨年之後就不再顯示倒數與預演。
@@ -236,6 +239,7 @@ onUnmounted(() => {
         <button v-if="!arrived" @click="simulate">預演倒數</button>
       </div>
     </div>
+    <WelcomeLetter v-if="arrived" :preview="early" />
   </section>
   <dialog ref="stage" class="celebration" aria-label="跨年倒數" @cancel.prevent="endStage">
     <img class="stage-bg" :src="photo" alt="" />
